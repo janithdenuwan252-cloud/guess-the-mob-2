@@ -80,6 +80,14 @@ h3{font-family:'Press Start 2P',monospace;font-weight:400;font-size:11px;line-he
 .auth-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .auth-btn{width:auto;margin-top:0;padding:12px 14px;font-size:10px}
 .auth-status{color:var(--diamond);font-size:14px;line-height:1.4;margin-top:8px}
+.access-gate{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:20px;background:rgba(5,8,16,.84);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.access-card{width:min(420px,100%);padding:24px;background:linear-gradient(135deg,rgba(255,255,255,.86),rgba(207,241,255,.7),rgba(231,211,255,.72));color:#101b31;border:1px solid rgba(255,255,255,.72);border-radius:24px;box-shadow:0 22px 60px rgba(0,0,0,.55),inset 0 1px 0 #fff;text-align:center}
+.access-card h2{color:#101b31;text-shadow:none}
+.access-card .muted{color:#263a5b}
+.access-card .input{margin-top:16px;color:#f5fbff;text-align:center;letter-spacing:2px;text-transform:uppercase}
+.access-card .btn{margin-top:14px}
+.access-msg{min-height:1.4em;margin-top:12px;color:#a51f35;font-size:14px}
+
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .tag{font-family:'Press Start 2P',monospace;font-size:9px;padding:8px 10px;background:#0b0f1a;border:3px solid #000;color:var(--muted)}
 
@@ -223,6 +231,17 @@ h3{color:#b9eaff;text-shadow:0 0 12px rgba(161,182,255,.55)}
 </style>
 </head>
 <body>
+<div id="accessGate" class="access-gate" role="dialog" aria-modal="true" aria-labelledby="accessTitle">
+  <div class="access-card">
+    <h2 id="accessTitle">Enter access code</h2>
+    <p class="muted">Ask the host for a one-time code to enter Guess the Mob. Each code works once.</p>
+    <form id="accessForm" autocomplete="off">
+      <input id="accessCode" class="input" maxlength="80" placeholder="MOB-XXXXXX-XXXXXX-XXXXXX" aria-label="One-time access code" required>
+      <button class="btn" type="submit">Enter the game</button>
+    </form>
+    <p id="accessMsg" class="access-msg" role="status"></p>
+  </div>
+</div>
 <div class="world" aria-hidden="true">
   <div class="stars stars-a"></div><div class="stars stars-b"></div>
   <div class="cloud cloud-a"><i></i><i></i><i></i></div>
@@ -368,6 +387,29 @@ const SUPABASE_URL = 'https://unqgqdzqvfnjtsevmlxx.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_YPGqp3MNyHNXReg7tzzqXA_ZJhymuzF';
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let currentUser = null;
+
+let gameUnlocked = false;
+async function redeemGameAccessCode(event){
+  event.preventDefault();
+  const input = $('accessCode'), msg = $('accessMsg'), button = $('accessForm button');
+  const code = input.value.trim().toUpperCase();
+  if (!code) return;
+  button.disabled = true;
+  msg.textContent = 'Checking code…';
+  msg.style.color = 'var(--ink)';
+  const {data, error} = await sb.rpc('redeem_guess_the_mob_code', {p_code: code});
+  button.disabled = false;
+  if (error || data !== true){
+    msg.textContent = error ? 'The access service is unavailable. Try again.' : 'That code is invalid or has already been used.';
+    msg.style.color = 'var(--redstone)';
+    input.select();
+    return;
+  }
+  gameUnlocked = true;
+  $('accessGate').classList.add('hidden');
+}
+$('accessForm').onsubmit = redeemGameAccessCode;
+$('accessCode').addEventListener('input', () => { $('accessCode').value = $('accessCode').value.toUpperCase(); });
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const shuffle = a => a.sort(() => Math.random() - 0.5);
 
