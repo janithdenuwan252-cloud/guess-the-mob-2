@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{
   --night:#0d1321; --sky:#17233a; --stone:#2b3142; --stone-hi:#4a5573; --stone-lo:#161b29;
@@ -75,6 +76,10 @@ main{max-width:560px;margin:0 auto;padding:8px 16px 96px;display:grid;gap:18px}
 h2{font-family:'Press Start 2P',monospace;font-weight:400;font-size:14px;line-height:1.6;color:var(--gold);text-shadow:2px 2px 0 #000}
 h3{font-family:'Press Start 2P',monospace;font-weight:400;font-size:11px;line-height:1.6;color:var(--diamond)}
 .muted{color:var(--muted);font-size:15px;line-height:1.5;margin-top:8px}
+.authbox{margin-top:16px;padding:14px;background:rgba(3,10,27,.32);border:1px solid rgba(255,255,255,.2);border-radius:16px}
+.auth-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.auth-btn{width:auto;margin-top:0;padding:12px 14px;font-size:10px}
+.auth-status{color:var(--diamond);font-size:14px;line-height:1.4;margin-top:8px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .tag{font-family:'Press Start 2P',monospace;font-size:9px;padding:8px 10px;background:#0b0f1a;border:3px solid #000;color:var(--muted)}
 
@@ -243,7 +248,7 @@ h3{color:#b9eaff;text-shadow:0 0 12px rgba(161,182,255,.55)}
   <!-- Scoreboard -->
   <section id="board" class="panel hidden reveal reveal-right">
     <h3>Scoreboard</h3>
-    <p class="muted">Win a round to earn 10 points. Everyone who plays on this device shows up here.</p>
+    <p class="muted">Win a round to earn 10 points. Everyone who signs in and plays shows up here.</p>
     <ol id="boardList" class="board"></ol>
     <h3 style="margin-top:20px">Recent rounds</h3>
     <ol id="histList" class="board"></ol>
@@ -269,6 +274,15 @@ h3{color:#b9eaff;text-shadow:0 0 12px rgba(161,182,255,.55)}
   <section id="intro" class="panel reveal reveal-right">
     <h2>Insert your name</h2>
     <p class="muted">Janith has hidden a Minecraft mob. Ask 5 questions, then guess it. Can you beat him?</p>
+    <div class="authbox" id="authBox">
+      <div id="authSignedOut">
+        <div class="auth-row"><strong>Join the shared scoreboard</strong><button id="googleBtn" class="btn auth-btn" type="button">Sign in with Google</button></div>
+        <p id="authMsg" class="auth-status">Sign in with Gmail to save your score for everyone.</p>
+      </div>
+      <div id="authSignedIn" class="hidden">
+        <div class="auth-row"><span id="signedInAs" class="auth-status"></span><button id="signOutBtn" class="btn auth-btn" type="button">Sign out</button></div>
+      </div>
+    </div>
     <form id="nameForm" autocomplete="off">
       <input id="nameInput" class="input" maxlength="16" placeholder="Your name">
       <button class="btn" type="submit">Accept the challenge</button>
@@ -350,15 +364,40 @@ h3{color:#b9eaff;text-shadow:0 0 12px rgba(161,182,255,.55)}
 
 <script>
 const $ = id => document.getElementById(id);
+const SUPABASE_URL = 'https://unqgqdzqvfnjtsevmlxx.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_YPGqp3MNyHNXReg7tzzqXA_ZJhymuzF';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let currentUser = null;
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const shuffle = a => a.sort(() => Math.random() - 0.5);
 
-/* ---------- Storage (scoreboard, history, one-time popups) ---------- */
+/* ---------- Local UI state and Supabase auth ---------- */
 function load(){
-  try { const d = JSON.parse(localStorage.getItem('guessTheMob') || '{}'); d.players ||= {}; d.hist ||= []; return d; }
-  catch(e){ return { players:{}, hist:[] }; }
+  try { const d = JSON.parse(localStorage.getItem('guessTheMob') || '{}'); return d; }
+  catch(e){ return {}; }
 }
 function save(d){ try { localStorage.setItem('guessTheMob', JSON.stringify(d)); } catch(e){} }
+function authLabel(user){ return user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email?.split('@')[0] || 'Player'; }
+function setAuthMessage(text, error=false){ const el = $('authMsg'); if (el){ el.textContent = text; el.style.color = error ? 'var(--redstone)' : 'var(--diamond)'; } }
+function updateAuthUI(user){
+  currentUser = user || null;
+  $('authSignedOut').classList.toggle('hidden', !!currentUser);
+  $('authSignedIn').classList.toggle('hidden', !currentUser);
+  if (currentUser){
+    const label = authLabel(currentUser);
+    $('signedInAs').textContent = 'Signed in as ' + label;
+    if (!$('nameInput').value) $('nameInput').value = label.slice(0, 16);
+    setAuthMessage('Signed in. Your wins will appear on the shared scoreboard.');
+  }
+}
+async function signInWithGoogle(){
+  setAuthMessage('Opening Google sign-in…');
+  const {error} = await sb.auth.signInWithOAuth({provider:'google', options:{redirectTo: window.location.href}});
+  if (error) setAuthMessage(error.message, true);
+}
+$('googleBtn').onclick = signInWithGoogle;
+$('signOutBtn').onclick = async () => { await sb.auth.signOut(); updateAuthUI(null); setAuthMessage('Sign in with Gmail to save your score for everyone.'); };
+sb.auth.onAuthStateChange((_event, session) => updateAuthUI(session?.user || null));
 
 /* ---------- Mobs ---------- */
 // s = silhouette, h = hostile, b = bigger than a player, f = flies, g = glows, t = night mob
@@ -682,35 +721,37 @@ function finish(won){
   recordRound(won);
 }
 
-function recordRound(won){
-  const d = load();
-  const p = d.players[S.name] || (d.players[S.name] = {pts:0, w:0, l:0});
-  if (won){ p.pts += 10; p.w++; } else p.l++;
-  d.hist.unshift({name:S.name, mob:S.mob.n, won});
-  d.hist = d.hist.slice(0, 8);
-  save(d);
-  renderBoard();
+async function recordRound(won){
+  if (!currentUser) return;
+  const {error} = await sb.rpc('record_guess_the_mob_round', {p_display_name:S.name, p_mob:S.mob.n, p_won:won});
+  if (error){ setAuthMessage('Could not save this round: ' + error.message, true); return; }
+  await renderBoard();
 }
 
-function renderBoard(){
-  const d = load();
-  const list = Object.entries(d.players).sort((a,b) => b[1].pts - a[1].pts).slice(0, 10);
+async function renderBoard(){
+  const [scoresRes, roundsRes] = await Promise.all([
+    sb.from('player_scores').select('user_id,display_name,points,wins,losses').order('points',{ascending:false}).order('updated_at',{ascending:true}).limit(10),
+    sb.from('game_rounds').select('display_name,mob,won,created_at').order('created_at',{ascending:false}).limit(8)
+  ]);
+  const list = scoresRes.data || [];
   $('boardList').innerHTML = list.length ? '' : '<li class="muted">No players yet. Be the first!</li>';
-  list.forEach(([name, p], i) => {
+  list.forEach((p, i) => {
     const li = document.createElement('li');
-    li.className = 'rank' + (name === S.name ? ' me' : '');
-    li.innerHTML = `<span class="pos">${i+1}</span><span class="nm"></span><span class="sc">${p.pts}</span><span class="wl">${p.w}W ${p.l}L</span>`;
-    li.querySelector('.nm').textContent = name;
+    li.className = 'rank' + (currentUser && p.user_id === currentUser.id ? ' me' : '');
+    li.innerHTML = `<span class="pos">${i+1}</span><span class="nm"></span><span class="sc">${p.points}</span><span class="wl">${p.wins}W ${p.losses}L</span>`;
+    li.querySelector('.nm').textContent = p.display_name;
     $('boardList').appendChild(li);
   });
-  $('histList').innerHTML = d.hist.length ? '' : '<li class="muted">No rounds yet.</li>';
-  d.hist.forEach(h => {
+  const rounds = roundsRes.data || [];
+  $('histList').innerHTML = rounds.length ? '' : '<li class="muted">No rounds yet.</li>';
+  rounds.forEach(h => {
     const li = document.createElement('li');
     li.className = 'hist';
     li.innerHTML = `<b></b><span class="${h.won ? 'won' : 'lost'}">${h.won ? 'WON' : 'LOST'}</span><small>vs ${h.mob}</small>`;
-    li.querySelector('b').textContent = h.name;
+    li.querySelector('b').textContent = h.display_name;
     $('histList').appendChild(li);
   });
+  if (scoresRes.error || roundsRes.error) setAuthMessage('The scoreboard could not be loaded yet.', true);
 }
 
 /* ---------- Confetti ---------- */
@@ -807,6 +848,7 @@ window.addEventListener('resize', () => { if (!$('tour').classList.contains('hid
 /* ---------- Buttons ---------- */
 $('nameForm').onsubmit = e => {
   e.preventDefault();
+  if (!currentUser){ setAuthMessage('Please sign in with Google before starting.', true); $('authBox').scrollIntoView({behavior:'smooth', block:'center'}); return; }
   const n = $('nameInput').value.trim();
   if (!n){
     $('intro').classList.add('shake');
@@ -846,7 +888,9 @@ $('updateOk').onclick = () => {
 (function init(){
   mood('idle');
   say("Hey! I'm Janith. Type your name and let's play.");
+  updateAuthUI(null);
   renderBoard();
+  sb.auth.getSession().then(({data}) => updateAuthUI(data.session?.user || null));
   const d = load();
   if (d.upd !== 2) $('update').classList.remove('hidden');
 })();
