@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Guess the Mob · Beat Janith</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{
+  --night:#0d1321; --sky:#17233a; --stone:#2b3142; --stone-hi:#4a5573; --stone-lo:#161b29;
+  --grass:#7bc950; --grass-lo:#4c8a2c; --diamond:#5ee7f0; --redstone:#ff4d4d; --gold:#ffd166;
+  --paper:#f4efe1; --ink:#1b1f2e; --text:#f1f5ff; --muted:#a8b3d1;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{background:linear-gradient(var(--night),var(--sky));min-height:100%}
+body{min-height:100vh;min-height:100dvh;color:var(--text);font-family:'Space Grotesk',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;overflow-x:hidden}
+body::after{content:'';position:fixed;left:0;right:0;bottom:0;height:64px;z-index:-1;background:repeating-linear-gradient(90deg,#5fa53a 0 32px,var(--grass-lo) 32px 64px);box-shadow:inset 0 10px 0 var(--grass)}
+.hidden{display:none!important}
+
+.top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;max-width:560px;margin:0 auto;padding:18px 16px 8px}
+.brand{font-family:'Press Start 2P',monospace;font-size:14px;color:var(--gold);text-shadow:3px 3px 0 #000;letter-spacing:1px}
+.lhs{display:flex;align-items:center;gap:12px}
+.icon-btn{width:46px;height:46px;display:grid;place-items:center;background:var(--stone);border:4px solid #000;box-shadow:inset 3px 3px 0 var(--stone-hi),inset -3px -3px 0 var(--stone-lo),4px 4px 0 #000;cursor:pointer}
+.icon-btn:active{transform:translateY(3px);box-shadow:inset 3px 3px 0 var(--stone-hi),inset -3px -3px 0 var(--stone-lo),1px 1px 0 #000}
+.icon-btn[aria-expanded="true"]{background:#3a4259}
+.icon-btn svg{width:24px;height:24px}
+.icon-btn:focus-visible{outline:3px dashed var(--gold);outline-offset:4px}
+.made{font-family:'Press Start 2P',monospace;font-size:9px;color:#000;background:var(--gold);padding:9px 12px;border:4px solid #000;box-shadow:inset -3px -3px 0 #b8861b,4px 4px 0 #000;cursor:pointer}
+.made:active{transform:translateY(3px)}
+.made[aria-expanded="true"]{background:#ffe7a0}
+.made:focus-visible{outline:3px dashed var(--diamond);outline-offset:4px}
+
+main{max-width:560px;margin:0 auto;padding:8px 16px 96px;display:grid;gap:18px}
+.stack{display:grid;gap:18px}
+
+/* Janith */
+.stage{display:flex;flex-direction:column;align-items:center}
+#janith{width:240px;min-height:300px;display:grid;place-items:center;animation:bob 3s steps(4,end) infinite}
+#janith.hop{animation:hop .6s steps(3,end) 5}
+@keyframes bob{50%{transform:translateY(-10px)}}
+@keyframes hop{50%{transform:translateY(-24px)}}
+#robot3d,.robot3d-host{width:240px;height:300px;display:block;filter:drop-shadow(6px 8px 0 rgba(0,0,0,.45))}
+#robot3d canvas,.robot3d-host canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+.bulb{animation:glow 1.2s steps(2) infinite}
+@keyframes glow{50%{opacity:.25}}
+.antenna{transform-box:fill-box;transform-origin:50% 100%}
+#robot3d.thinking .antenna,.robot3d-host.thinking .antenna{animation:wig 1s steps(2) infinite}
+@keyframes wig{50%{transform:rotate(-12deg)}}
+.head{transform-box:fill-box;transform-origin:50% 50%;transition:transform .25s steps(3)}
+#robot3d.sad .head,.robot3d-host.sad .head{transform:translateY(5px)}
+#robot3d.thinking .head,.robot3d-host.thinking .head{transform:rotate(-5deg)}
+#robot3d.excited .head,.robot3d-host.excited .head{animation:wig2 .5s steps(2) infinite}
+@keyframes wig2{50%{transform:translateY(-3px)}}
+.eye{transform-box:fill-box;transform-origin:center;animation:blink 4.5s infinite}
+#robot3d.pointer-eyes .eye,.robot3d-host.pointer-eyes .eye{animation:none!important;transition:transform .06s steps(2,end)}
+@keyframes blink{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+#robot3d .eye,.robot3d-host .eye{fill:var(--diamond)}
+#robot3d.happy .eye,.robot3d-host.happy .eye{fill:var(--grass)}
+#robot3d.sad .eye,.robot3d-host.sad .eye{fill:var(--redstone)}
+#robot3d.excited .eye,.robot3d-host.excited .eye{fill:var(--gold)}
+#robot3d.excited .chest,.robot3d-host.excited .chest{animation:bulb .3s steps(2) infinite}
+@keyframes bulb{50%{fill:#fff}}
+
+/* Speech sign */
+.bubble{position:relative;width:100%;max-width:440px;min-height:76px;margin-top:14px;padding:14px 18px;background:var(--paper);color:var(--ink);border:4px solid #000;box-shadow:inset -4px -4px 0 #cfc6aa,6px 6px 0 #000;font-size:17px;line-height:1.45;font-weight:500;text-align:center}
+#say{min-height:1.45em}
+.bubble.typing #say::after{content:'_';animation:caret .6s steps(1) infinite}
+@keyframes caret{50%{opacity:0}}
+
+/* Panels */
+.panel{background:var(--stone);border:4px solid #000;box-shadow:inset 4px 4px 0 var(--stone-hi),inset -4px -4px 0 var(--stone-lo),8px 8px 0 #000;padding:20px}
+h2{font-family:'Press Start 2P',monospace;font-weight:400;font-size:14px;line-height:1.6;color:var(--gold);text-shadow:2px 2px 0 #000}
+h3{font-family:'Press Start 2P',monospace;font-weight:400;font-size:11px;line-height:1.6;color:var(--diamond)}
+.muted{color:var(--muted);font-size:15px;line-height:1.5;margin-top:8px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.tag{font-family:'Press Start 2P',monospace;font-size:9px;padding:8px 10px;background:#0b0f1a;border:3px solid #000;color:var(--muted)}
+
+.input{width:100%;margin-top:14px;padding:14px;background:#0b0f1a;color:var(--text);border:4px solid #000;box-shadow:inset 3px 3px 0 #05070d;font:500 18px 'Space Grotesk',sans-serif;outline:none}
+.input:focus{box-shadow:inset 3px 3px 0 #05070d,0 0 0 3px var(--diamond)}
+.btn{margin-top:16px;width:100%;padding:16px 14px;font-family:'Press Start 2P',monospace;font-size:11px;line-height:1.5;color:#0b1a07;background:var(--grass);border:4px solid #000;box-shadow:inset 0 -6px 0 var(--grass-lo),inset 0 4px 0 #b4ea8c,0 6px 0 #000;cursor:pointer}
+.btn:active{transform:translateY(4px);box-shadow:inset 0 -2px 0 var(--grass-lo),inset 0 4px 0 #b4ea8c,0 2px 0 #000}
+.btn:focus-visible,.qbtn:focus-visible,.input:focus-visible{outline:3px dashed var(--gold);outline-offset:4px}
+.shake{animation:shake .4s steps(4,end)}
+@keyframes shake{25%{transform:translateX(-8px)}50%{transform:translateX(8px)}75%{transform:translateX(-4px)}}
+
+/* Hidden mob */
+.mobstage{position:relative;display:grid;place-items:center;margin:18px auto 6px;width:200px;height:200px;background:#1b2236;border:4px solid #000;box-shadow:inset 0 0 0 4px #252e47}
+.mobstage canvas{width:160px;height:160px;image-rendering:pixelated;animation:float 2.6s steps(4,end) infinite;transition:opacity .12s steps(2)}
+.mobstage.questioning canvas{opacity:0;visibility:hidden}
+@keyframes float{50%{transform:translateY(-6px)}}
+.qmark{position:absolute;top:10px;right:12px;font-family:'Press Start 2P',monospace;font-size:20px;color:var(--gold);text-shadow:3px 3px 0 #000;animation:caret 1s steps(2) infinite}
+.dots{display:flex;justify-content:center;gap:10px;margin-top:14px}
+.dots i{width:14px;height:14px;background:#0b0f1a;border:3px solid #000}
+.dots i.on{background:var(--diamond);box-shadow:inset -3px -3px 0 #2aa5ad}
+
+/* Questions + guess buttons */
+.qgrid,.opts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.qbtn{font:500 15px/1.3 'Space Grotesk',sans-serif;color:var(--text);text-align:left;padding:14px;background:#3a4259;border:4px solid #000;box-shadow:inset 0 -4px 0 #242b3e,inset 0 3px 0 #58648a;cursor:pointer}
+.qbtn:not(:disabled):hover{background:#465073}
+.qbtn:not(:disabled):active{transform:translateY(3px);box-shadow:inset 0 -1px 0 #242b3e}
+.qbtn:disabled{opacity:.35;cursor:not-allowed}
+.opt{text-align:center;font-family:'Press Start 2P',monospace;font-size:10px;line-height:1.7;background:#4b3d6b;box-shadow:inset 0 -4px 0 #2e2344,inset 0 3px 0 #7e66b0}
+.opt:not(:disabled):hover{background:#5d4c84}
+
+.clues{list-style:none;display:grid;gap:8px;margin-top:14px}
+.clues li{padding:10px 12px;background:#0b0f1a;border:3px solid #000;font-size:14px;line-height:1.4}
+.clues li b{color:var(--gold);font-weight:700}
+
+/* Result */
+.result{display:grid;justify-items:center;text-align:center;gap:12px}
+#reveal{width:192px;height:192px;image-rendering:pixelated;background:#1b2236;border:4px solid #000;box-shadow:inset 0 0 0 4px #252e47;animation:pop .5s steps(5,end)}
+@keyframes pop{from{transform:scale(.3)}}
+.result h2{font-size:16px}
+.result .btn{margin-top:8px}
+
+.board{list-style:none;display:grid;gap:8px;margin-top:14px}
+.rank{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 12px;background:#0b0f1a;border:3px solid #000;font-size:15px}
+.rank.me{border-color:var(--grass)}
+.rank .pos{font-family:'Press Start 2P',monospace;font-size:10px;color:var(--gold)}
+.rank .nm{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank .sc{font-family:'Press Start 2P',monospace;font-size:10px;color:var(--diamond)}
+.rank .wl{color:var(--muted);font-size:13px}
+
+.creator-head{display:flex;align-items:center;gap:16px}
+.creator-robot{animation:bob 3s steps(4,end) infinite}
+.creator-robot .robot3d-host{width:96px;height:120px;filter:drop-shadow(5px 6px 0 rgba(0,0,0,.45))}
+.facts{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.badge{font-family:'Press Start 2P',monospace;font-size:9px;line-height:1.6;padding:10px 12px;background:#0b0f1a;border:3px solid #000;color:var(--text)}
+.badge.hl{background:var(--gold);color:#1b1407;box-shadow:0 0 0 3px #000,0 0 14px rgba(255,209,102,.5);animation:shine 1.6s steps(2) infinite}
+@keyframes shine{50%{box-shadow:0 0 0 3px #000,0 0 26px rgba(255,209,102,.9)}}
+
+.tour{position:fixed;inset:0;z-index:90}
+.tour-hole{position:fixed;border:4px solid var(--gold);box-shadow:0 0 0 100vmax rgba(5,8,16,.72);pointer-events:none;transition:all .35s steps(5,end);animation:holeblink 1s steps(2) infinite}
+@keyframes holeblink{50%{border-color:var(--diamond)}}
+.tour-card{position:fixed;left:50%;transform:translateX(-50%);width:min(340px,calc(100vw - 32px));background:var(--paper);color:var(--ink);border:4px solid #000;box-shadow:6px 6px 0 #000;padding:16px;display:grid;gap:12px;transition:top .35s steps(5,end)}
+.tour-card p{font-size:16px;line-height:1.45;font-weight:500}
+.tour-row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.tour-btn{font-family:'Press Start 2P',monospace;font-size:10px;padding:10px 12px;margin-left:6px;color:#0b1a07;background:var(--grass);border:3px solid #000;box-shadow:inset 0 -4px 0 var(--grass-lo);cursor:pointer}
+.tour-btn.ghost{background:#d9d2bd;color:var(--ink);box-shadow:inset 0 -4px 0 #a79f85}
+
+.hist{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:10px 12px;background:#0b0f1a;border:3px solid #000;font-size:14px}
+.hist b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hist small{grid-column:1 / -1;color:var(--muted);font-size:12px}
+.hist .won{color:var(--grass);font-family:'Press Start 2P',monospace;font-size:9px}
+.hist .lost{color:var(--redstone);font-family:'Press Start 2P',monospace;font-size:9px}
+
+.announce{position:fixed;inset:0;z-index:95;display:grid;place-items:center;padding:20px;background:rgba(5,8,16,.85)}
+.announce-card{display:grid;gap:14px;justify-items:center;max-width:420px;padding:26px 22px;background:var(--gold);color:#1b1407;border:4px solid #000;box-shadow:8px 8px 0 #000;text-align:center;animation:pop .5s steps(5,end)}
+.announce-card h2{font-family:'Press Start 2P',monospace;font-weight:400;font-size:20px;line-height:1.6;color:#1b1407;text-shadow:none}
+.announce-card p{font-size:16px;font-weight:500;line-height:1.5}
+
+.rps-stage{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:14px}
+.hand{width:96px;height:96px;display:grid;place-items:center;font-size:50px;background:#0b0f1a;border:4px solid #000;box-shadow:inset 3px 3px 0 #05070d}
+.vs{font-family:'Press Start 2P',monospace;font-size:14px;color:var(--gold);text-shadow:2px 2px 0 #000}
+.rps-choices{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+.rps{text-align:center;font-size:14px}
+
+/* Confetti */
+#confetti i{position:fixed;top:-20px;width:10px;height:10px;z-index:50;pointer-events:none;animation:fall 2.8s linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+
+
+/* Scroll world + pixel motion */
+.world{position:fixed;inset:0;z-index:-2;overflow:hidden;background:linear-gradient(#0b1120 0 28%,#17233a 72%,#263554)}
+.world:after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 50% 35%,rgba(94,231,240,.08),transparent 38%)}
+.stars{position:absolute;inset:0;background-image:radial-gradient(circle,#fff 0 1px,transparent 1.5px);background-size:67px 61px;opacity:.5;will-change:transform}
+.stars-b{background-size:113px 97px;opacity:.25;transform:translateY(30px)}
+.cloud{position:absolute;display:flex;align-items:end;gap:0;opacity:.13;will-change:transform}
+.cloud i{display:block;width:52px;height:18px;background:#dbe9ff;border:4px solid #0b1120;border-bottom:0}.cloud i:nth-child(2){width:70px;height:30px}.cloud i:nth-child(3){width:44px}
+.cloud-a{top:18%;left:-80px}.cloud-b{top:42%;left:58%;transform:scale(.72)}
+.grass-strip{display:none}
+.scroll-meter{position:fixed;left:0;right:0;top:0;z-index:20;width:100%;height:12px;background:#0b0f1a;border:3px solid #000;box-shadow:0 3px 0 #000;transform:none;padding:0}.scroll-meter span{display:block;position:absolute;left:0;bottom:0;width:100%;height:100%;background:var(--diamond);box-shadow:inset -2px -2px 0 #2aa5ad;transform:scaleX(.08);transform-origin:left;will-change:transform}.scroll-meter b{display:none}
+.milestones{display:flex;justify-content:space-between;gap:8px;padding:2px 10px 8px}.milestone{height:8px;flex:1;background:#0b0f1a;border:2px solid #000;box-shadow:inset 0 2px #000}.milestone.is-on{background:var(--diamond);box-shadow:inset -2px -2px #2aa5ad,0 0 8px rgba(94,231,240,.55)}
+.reveal{opacity:0;will-change:transform,opacity;transition:opacity .01ms steps(1),transform .55s steps(5,end)}.reveal-left{transform:translate3d(-42px,10px,0) rotate(-2deg)}.reveal-right{transform:translate3d(42px,10px,0) rotate(2deg)}.reveal.in{opacity:1;transform:translate3d(0,0,0) rotate(0)}
+.mob-panel.in canvas,.opt.in{animation:mobEnter .62s steps(5,end) both}.mob-panel canvas{will-change:transform}.qbtn.stagger{opacity:0;transform:translate3d(0,18px,0)}.qbtn.stagger.in{animation:buttonCrawl .45s steps(4,end) both}.opt{will-change:transform,opacity}.opt.in{animation:mobEnter .58s steps(5,end) both}
+@keyframes mobEnter{0%{opacity:0;transform:translate3d(0,20px,0) rotate(-8deg) scale(.82)}55%{opacity:1;transform:translate3d(0,-8px,0) rotate(5deg) scale(1.04)}100%{opacity:1;transform:translate3d(0,0,0) rotate(0) scale(1)}}
+@keyframes buttonCrawl{0%{opacity:0;transform:translate3d(0,18px,0)}70%{opacity:1;transform:translate3d(0,-4px,0)}100%{opacity:1;transform:translate3d(0,0,0)}}
+.pixel-flash{animation:pixelFlash .36s steps(2,end)}@keyframes pixelFlash{50%{filter:brightness(2.2);transform:scaleX(1.08)}}
+.scroll-shake{animation:scrollShake .22s steps(3,end)}@keyframes scrollShake{25%{transform:translateX(-3px)}50%{transform:translateX(3px)}75%{transform:translateX(-1px)}}
+
+/* Liquid glass UI skin */
+:root{--glass:rgba(24,36,64,.48);--glass-strong:rgba(20,30,55,.72);--glass-line:rgba(201,244,255,.28);--glass-hi:rgba(255,255,255,.22);--glass-shadow:rgba(2,7,20,.48)}
+body{background:transparent;color:#f5fbff}
+body::after{display:none}
+.top{position:sticky;top:16px;z-index:30;max-width:560px;margin:16px auto 0;padding:11px 14px;border:1px solid var(--glass-line);border-radius:22px;background:linear-gradient(135deg,rgba(255,255,255,.14),rgba(120,193,255,.06) 42%,rgba(170,116,255,.12));box-shadow:0 16px 40px var(--glass-shadow),inset 0 1px 0 var(--glass-hi);backdrop-filter:blur(20px) saturate(1.45);-webkit-backdrop-filter:blur(20px) saturate(1.45)}
+.brand{color:#c8f7ff;text-shadow:0 0 16px rgba(94,231,240,.75),2px 2px 0 rgba(0,0,0,.55)}
+.icon-btn,.made{border:1px solid rgba(255,255,255,.3);border-radius:14px;background:rgba(255,255,255,.1);box-shadow:0 8px 18px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.35);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.made{color:#07151e;background:linear-gradient(135deg,rgba(255,237,166,.9),rgba(255,177,205,.68));box-shadow:0 8px 20px rgba(0,0,0,.28),inset 0 1px 0 #fff}
+main{padding-top:18px}
+.panel{position:relative;overflow:hidden;background:linear-gradient(135deg,rgba(255,255,255,.14),rgba(135,190,255,.07) 45%,rgba(191,129,255,.1));border:1px solid var(--glass-line);border-radius:24px;box-shadow:0 18px 45px var(--glass-shadow),inset 0 1px 0 var(--glass-hi);backdrop-filter:blur(22px) saturate(1.35);-webkit-backdrop-filter:blur(22px) saturate(1.35)}
+.panel::before,.bubble::before,.human-card::before{content:'';position:absolute;inset:1px;border-radius:inherit;pointer-events:none;background:linear-gradient(115deg,rgba(255,255,255,.2),transparent 25%,transparent 68%,rgba(152,224,255,.11));mix-blend-mode:screen}
+.bubble{border:1px solid rgba(255,255,255,.45);border-radius:22px;background:linear-gradient(135deg,rgba(255,255,255,.82),rgba(217,243,255,.55) 50%,rgba(225,202,255,.62));box-shadow:0 18px 36px rgba(3,9,25,.35),inset 0 1px 0 #fff;color:#101b31;backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3)}
+h2{color:#d9fbff;text-shadow:0 0 14px rgba(94,231,240,.6)}
+h3{color:#b9eaff;text-shadow:0 0 12px rgba(161,182,255,.55)}
+.muted{color:#c3d4ed}
+.tag,.badge,.rank,.hist,.clues li{border:1px solid rgba(255,255,255,.16);border-radius:12px;background:rgba(3,10,27,.34);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 8px 18px rgba(0,0,0,.12);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.input{border:1px solid rgba(255,255,255,.3);border-radius:16px;background:rgba(5,12,30,.46);box-shadow:inset 0 2px 10px rgba(0,0,0,.22),0 8px 18px rgba(0,0,0,.15);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.input:focus{box-shadow:inset 0 2px 10px rgba(0,0,0,.22),0 0 0 3px rgba(94,231,240,.7),0 8px 20px rgba(94,231,240,.16)}
+.btn,.qbtn{border:1px solid rgba(255,255,255,.32);border-radius:16px;background:linear-gradient(135deg,rgba(142,252,173,.72),rgba(90,224,241,.55) 52%,rgba(174,130,255,.6));color:#061921;box-shadow:0 12px 24px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.65);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px)}
+.qbtn{color:#effaff;background:linear-gradient(135deg,rgba(66,104,149,.56),rgba(101,84,166,.48));text-shadow:0 1px 4px #000;box-shadow:0 10px 20px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.3)}
+.qbtn:not(:disabled):hover,.opt:not(:disabled):hover{background:linear-gradient(135deg,rgba(95,207,222,.7),rgba(162,126,240,.7));transform:translateY(-2px)}
+.mobstage,.hand{border:1px solid rgba(255,255,255,.22);border-radius:20px;background:radial-gradient(circle at 35% 20%,rgba(94,231,240,.18),transparent 35%),rgba(4,12,30,.44);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 14px 28px rgba(0,0,0,.25);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.dots i{border:1px solid rgba(255,255,255,.25);border-radius:50%;box-shadow:0 4px 10px rgba(0,0,0,.22)}
+.dots i.on{box-shadow:0 0 15px rgba(94,231,240,.7),inset -2px -2px 0 #2aa5ad}
+.announce{background:rgba(5,8,16,.58);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.announce-card,.tour-card,.human-card{border:1px solid rgba(255,255,255,.48);border-radius:24px;background:linear-gradient(135deg,rgba(255,255,255,.78),rgba(207,241,255,.58),rgba(231,211,255,.65));box-shadow:0 20px 50px rgba(0,0,0,.4),inset 0 1px 0 #fff;backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4)}
+.tour-btn{border:1px solid rgba(255,255,255,.4);border-radius:12px;box-shadow:0 8px 16px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.6)}
+.scroll-meter{border:0;border-bottom:1px solid rgba(255,255,255,.32);box-shadow:0 3px 18px rgba(94,231,240,.28);background:rgba(4,12,30,.58);backdrop-filter:blur(15px);-webkit-backdrop-filter:blur(15px)}
+.scroll-meter span{box-shadow:0 0 16px rgba(94,231,240,.85),inset 0 -1px 0 #fff}
+.human-portal{background:rgba(5,8,16,.48);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+@media (prefers-reduced-motion:reduce){.reveal,.reveal-left,.reveal-right{opacity:1!important;transform:none!important;transition:none!important}.scroll-meter,.world .cloud,.world .stars,.grass-strip{will-change:auto}.qbtn.stagger,.opt{opacity:1!important;transform:none!important}.pixel-flash,.scroll-shake{animation:none!important}}
+
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important}}
+@media (max-width:380px){.qgrid,.opts,.rps-choices{grid-template-columns:1fr}.brand{font-size:11px}}
+</style>
+</head>
+<body>
+<div class="world" aria-hidden="true">
+  <div class="stars stars-a"></div><div class="stars stars-b"></div>
+  <div class="cloud cloud-a"><i></i><i></i><i></i></div>
+  <div class="cloud cloud-b"><i></i><i></i><i></i></div>
+  <div class="grass-strip"></div>
+</div>
+<div class="scroll-meter" aria-hidden="true"><span id="scrollFill"></span></div>
+<header class="top">
+  <div class="lhs">
+    <button id="boardBtn" class="icon-btn" type="button" aria-expanded="false" aria-controls="board" aria-label="Show scoreboard" title="Scoreboard"><svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect x="3" y="1" width="10" height="7" fill="#ffd166"/><rect x="1" y="2" width="2" height="4" fill="#ffd166"/><rect x="13" y="2" width="2" height="4" fill="#ffd166"/><rect x="7" y="8" width="2" height="2" fill="#ffd166"/><rect x="5" y="10" width="6" height="2" fill="#ffd166"/><rect x="4" y="13" width="8" height="2" fill="#b8861b"/></svg></button>
+    <div class="brand">GUESS THE MOB</div>
+  </div>
+  <button id="creatorBtn" class="made" type="button" aria-expanded="false" aria-controls="creator">Made by <b>Janith</b></button>
+</header>
+
+<main>
+  <div class="milestones" aria-label="Page progress"><span class="milestone is-on"></span><span class="milestone"></span><span class="milestone"></span><span class="milestone"></span><span class="milestone"></span></div>
+  <div class="stage reveal reveal-left" id="stage">
+    <div id="janith"><div id="robot3d" class="robot3d-host idle" role="img" aria-label="Janith, a 3D robot host"></div></div>
+    <div class="bubble typing" id="bubble"><span id="say"></span></div>
+  </div>
+
+  <!-- Scoreboard -->
+  <section id="board" class="panel hidden reveal reveal-right">
+    <h3>Scoreboard</h3>
+    <p class="muted">Win a round to earn 10 points. Everyone who plays on this device shows up here.</p>
+    <ol id="boardList" class="board"></ol>
+    <h3 style="margin-top:20px">Recent rounds</h3>
+    <ol id="histList" class="board"></ol>
+  </section>
+
+  <!-- Creator -->
+  <section id="creator" class="panel hidden reveal reveal-left">
+    <div class="creator-head">
+      <div class="creator-robot" id="creatorRobot"><div class="robot3d-host idle" role="img" aria-label="Janith, a 3D robot host"></div></div>
+      <div>
+        <h2>Janith</h2>
+        <p class="muted">Creator of Guess the Mob</p>
+      </div>
+    </div>
+    <div class="facts">
+      <span class="badge">Minecraft pro</span>
+      <span class="badge hl">Motion graphics designer &amp; editor</span>
+    </div>
+    <p class="muted">Built this game for you. Beat Janith if you can!</p>
+  </section>
+
+  <!-- Step 1: name -->
+  <section id="intro" class="panel reveal reveal-right">
+    <h2>Insert your name</h2>
+    <p class="muted">Janith has hidden a Minecraft mob. Ask 5 questions, then guess it. Can you beat him?</p>
+    <form id="nameForm" autocomplete="off">
+      <input id="nameInput" class="input" maxlength="16" placeholder="Your name">
+      <button class="btn" type="submit">Accept the challenge</button>
+    </form>
+  </section>
+
+  <!-- Step 2: game -->
+  <section id="game" class="stack hidden reveal reveal-left">
+    <div class="panel mob-panel reveal reveal-right">
+      <div class="row"><span class="tag">Hidden mob</span><span class="tag" id="qcount">0 / 5 questions</span><span class="tag" id="scoreTag">Score 0</span></div>
+      <div class="mobstage questioning">
+        <canvas id="mob" width="320" height="320"></canvas>
+        <span class="qmark">?</span>
+      </div>
+      <div class="dots" id="dots"><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+
+    <div class="panel reveal reveal-left" id="questionsBox">
+      <h3>Ask Janith</h3>
+      <p class="muted">Pick 5 questions in total. Choose wisely.</p>
+      <div id="qlist" class="qgrid"></div>
+      <ol id="clues" class="clues"></ol>
+    </div>
+
+    <div class="panel hidden reveal reveal-right" id="rpsBox">
+      <h3>Question 4 hint</h3>
+      <p class="muted">Beat Janith at Rock Paper Scissors to reveal the mob's shape. One hint per round.</p>
+      <p class="muted"><b>How to play:</b> Rock beats scissors, scissors beat paper, and paper beats rock. A tie plays again. A loss means no hint this round.</p>
+      <div id="rpsStartRow" class="row"><button id="rpsStart" class="btn" type="button">Play for 1 hint</button></div>
+      <div id="rpsArena" class="hidden">
+        <div class="rps-stage">
+          <div class="hand" id="myHand">❔</div>
+          <span class="vs">VS</span>
+          <div class="hand" id="botHand">❔</div>
+        </div>
+        <div class="rps-choices">
+          <button class="qbtn rps" data-c="rock" type="button">✊ Rock</button>
+          <button class="qbtn rps" data-c="paper" type="button">✋ Paper</button>
+          <button class="qbtn rps" data-c="scissors" type="button">✌️ Scissors</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel hidden reveal reveal-left" id="guessBox">
+      <h3>Make your guess</h3>
+      <p class="muted">One of these is the hidden mob.</p>
+      <div id="opts" class="opts"></div>
+    </div>
+  </section>
+
+  <!-- Step 3: result -->
+  <section id="result" class="panel result hidden reveal reveal-right">
+    <canvas id="reveal" width="320" height="320"></canvas>
+    <h2 id="resTitle"></h2>
+    <p class="muted" id="resText"></p>
+    <button id="againBtn" class="btn" type="button">Let's try again</button>
+  </section>
+</main>
+
+<div id="tour" class="tour hidden" role="dialog" aria-modal="true" aria-label="How to use this page">
+  <div id="tourHole" class="tour-hole"></div>
+  <div id="tourCard" class="tour-card">
+    <p id="tourText"></p>
+    <div class="tour-row">
+      <span class="tag" id="tourCount"></span>
+      <div><button id="tourSkip" class="tour-btn ghost" type="button">Skip</button><button id="tourNext" class="tour-btn" type="button">Next</button></div>
+    </div>
+  </div>
+</div>
+
+<div id="update" class="announce hidden" role="dialog" aria-modal="true" aria-label="Update">
+  <div class="announce-card">
+    <h2>Janith updated this!</h2>
+    <p>New: real Minecraft mobs, round history, and a Rock Paper Scissors hint on question 4.</p>
+    <button id="updateOk" class="btn" type="button">Let's play</button>
+  </div>
+</div>
+<div id="confetti"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => a.sort(() => Math.random() - 0.5);
+
+/* ---------- Storage (scoreboard, history, one-time popups) ---------- */
+function load(){
+  try { const d = JSON.parse(localStorage.getItem('guessTheMob') || '{}'); d.players ||= {}; d.hist ||= []; return d; }
+  catch(e){ return { players:{}, hist:[] }; }
+}
+function save(d){ try { localStorage.setItem('guessTheMob', JSON.stringify(d)); } catch(e){} }
+
+/* ---------- Mobs ---------- */
+// s = silhouette, h = hostile, b = bigger than a player, f = flies, g = glows, t = night mob
+const MOBS = [
+  {n:'Creeper',     cn:'green',        c:'#55aa55', e:'#111111', s:'four',  h:1,b:0,f:0,g:0,t:0, p:'Explodes when players get close'},
+  {n:'Zombie',      cn:'sickly green', c:'#4a8a3a', e:'#cc0000', s:'human', h:1,b:0,f:0,g:0,t:1, p:'Can break wooden doors on hard difficulty'},
+  {n:'Skeleton',    cn:'bony white',   c:'#dddddd', e:'#222222', s:'human', h:1,b:0,f:0,g:0,t:1, p:'Shoots arrows from a bow'},
+  {n:'Spider',      cn:'black',        c:'#222222', e:'#dd2222', s:'four',  h:1,b:0,f:0,g:0,t:1, p:'Can climb up walls'},
+  {n:'Cave Spider', cn:'dark blue',    c:'#2a4a7a', e:'#dd2222', s:'four',  h:1,b:0,f:0,g:0,t:1, p:'Has a poisonous bite'},
+  {n:'Enderman',    cn:'pitch black',  c:'#0a0a0a', e:'#cc77dd', s:'human', h:0,b:1,f:0,g:0,t:1, p:'Teleports around and picks up blocks'},
+  {n:'Witch',       cn:'purple',       c:'#775599', e:'#ffffff', s:'human', h:1,b:0,f:0,g:0,t:0, p:'Throws splash potions'},
+  {n:'Slime',       cn:'lime green',   c:'#77bb55', e:'#222222', s:'blob',  h:1,b:0,f:0,g:0,t:0, p:'Bounces and splits when hit'},
+  {n:'Drowned',     cn:'teal',         c:'#44aa88', e:'#222222', s:'human', h:1,b:0,f:0,g:0,t:1, p:'Carries a trident'},
+  {n:'Husk',        cn:'sandy brown',  c:'#cc9955', e:'#222222', s:'human', h:1,b:0,f:0,g:0,t:1, p:'Its hits can make you hungry'},
+  {n:'Stray',       cn:'pale gray',    c:'#ccccdd', e:'#3355aa', s:'human', h:1,b:0,f:0,g:0,t:1, p:'Shoots arrows that slow players down'},
+  {n:'Phantom',     cn:'blue-gray',    c:'#335577', e:'#eeff66', s:'float', h:1,b:0,f:1,g:0,t:1, p:'Swoops from the sky after nights without sleep'},
+  {n:'Ghast',       cn:'white',        c:'#eeeeee', e:'#222222', s:'float', h:1,b:1,f:1,g:0,t:0, p:'Shoots fireballs from the Nether'},
+  {n:'Blaze',       cn:'orange',       c:'#ffaa22', e:'#ffee88', s:'float', h:1,b:0,f:1,g:1,t:0, p:'Shoots fireballs in bursts of three'},
+  {n:'Pig',         cn:'pink',         c:'#f2a0b0', e:'#222222', s:'four',  h:0,b:0,f:0,g:0,t:0, p:'Can be ridden with a saddle'},
+  {n:'Cow',         cn:'brown',        c:'#6b4a2e', e:'#222222', s:'four',  h:0,b:1,f:0,g:0,t:0, p:'Gives milk when you use a bucket'},
+  {n:'Iron Golem',  cn:'iron gray',    c:'#a8a8a8', e:'#22aa66', s:'human', h:0,b:1,f:0,g:0,t:0, p:'Protects villagers from hostile mobs'}
+];
+
+const QS = [
+  {k:'h',  q:'Is it hostile?'},
+  {k:'b',  q:'Is it bigger than a player?'},
+  {k:'f',  q:'Can it fly?'},
+  {k:'g',  q:'Does it glow?'},
+  {k:'t',  q:'Does it come out at night?'},
+  {k:'cn', q:'What color is it?'},
+  {k:'p',  q:'What is its power?'}
+];
+const YN = ['h','b','f','g','t'];
+const SHAPE = {four:'four short legs', human:'a humanoid body', blob:'a squishy blob', float:'a floating body'};
+const RPS_ICON = {rock:'✊', paper:'✋', scissors:'✌️'};
+const BEATS = {rock:'scissors', scissors:'paper', paper:'rock'};
+
+/* ---------- Pixel art (16x16 grid, 10px cells) ---------- */
+function shade(hex, k){
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.floor((n >> 16) * k), g = Math.floor(((n >> 8) & 255) * k), b = Math.floor((n & 255) * k);
+  return '#' + [r,g,b].map(v => v.toString(16).padStart(2,'0')).join('');
+}
+function sprite(m){
+  const R = [], c = m.c, dk = shade(m.c, .7), e = m.e;
+  const r = (x,y,w,h,col) => R.push([x,y,w,h,col]);
+  if (m.s === 'four'){
+    r(2,4,12,7,c); r(3,11,2,4,dk); r(11,11,2,4,dk); r(4,6,2,2,e); r(10,6,2,2,e);
+  } else if (m.s === 'human'){
+    r(5,1,6,6,c); r(5,7,6,6,c); r(3,7,2,6,dk); r(11,7,2,6,dk); r(5,13,2,3,dk); r(9,13,2,3,dk);
+    r(6,3,1,2,e); r(9,3,1,2,e);
+  } else if (m.s === 'blob'){
+    r(3,5,10,9,c); r(5,7,2,2,e); r(9,7,2,2,e); r(6,11,4,1,dk);
+  } else {
+    if (m.f){ r(1,5,3,4,dk); r(12,5,3,4,dk); }
+    r(4,3,8,9,c); r(6,6,2,2,e); r(9,6,2,2,e); r(5,12,2,2,dk); r(9,12,2,2,dk);
+  }
+  if (m.g){ const y='#ffe066'; r(0,0,16,1,y); r(0,15,16,1,y); r(0,0,1,16,y); r(15,0,1,16,y); }
+  return R;
+}
+function drawMob(cv, m){
+  const x = cv.getContext('2d');
+  const cell = cv.width / 16;
+  x.imageSmoothingEnabled = false;
+  x.clearRect(0,0,cv.width,cv.height);
+  sprite(m).forEach(([a,b,w,h,col]) => { x.fillStyle = col; x.fillRect(a*cell, b*cell, w*cell, h*cell); });
+}
+
+/* ---------- Janith ---------- */
+let mainRobot3d = null, creatorRobot3d = null;
+function createRobot3D(host){
+  const w=host.clientWidth||240, h=host.clientHeight||Math.round(w*1.25);
+  const renderer=new THREE.WebGLRenderer({antialias:false,alpha:true});
+  renderer.setPixelRatio(1);renderer.setSize(w,h,false);renderer.setClearColor(0x000000,0);host.appendChild(renderer.domElement);
+  const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(34,w/h,.1,50);
+  camera.position.set(0,.5,8.8);camera.lookAt(0,.5,0);
+  scene.add(new THREE.AmbientLight(0xffffff,.6));
+  const key=new THREE.DirectionalLight(0xffffff,.9);key.position.set(3,4,6);scene.add(key);
+  const rim=new THREE.DirectionalLight(0x7fb2ff,.5);rim.position.set(-4,-1,-3);scene.add(rim);
+  const root=new THREE.Group(), body=new THREE.Group();scene.add(root);root.add(body);
+  const box=(parent,w,h,d,col,x,y,z,outline=true)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:col,roughness:.45,metalness:.15,flatShading:true}));m.position.set(x,y,z);if(outline)m.add(new THREE.Mesh(new THREE.BoxGeometry(w+.14,h+.14,d+.14),new THREE.MeshBasicMaterial({color:0x000000,side:THREE.BackSide})));parent.add(m);return m};
+  const glow=(parent,w,h,d,mat,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);parent.add(m);return m};
+  box(body,1.6,1.3,1,0xc9d6f5,0,-.95,0);box(body,.5,.3,.5,0x5b6785,0,-.15,0);
+  const eyeMat=new THREE.MeshBasicMaterial({color:0x5ee7f0}), bulbMat=new THREE.MeshBasicMaterial({color:0xff4d4d}), chestMat=new THREE.MeshBasicMaterial({color:0xffd166});
+  glow(body,.34,.34,.08,chestMat,0,-.9,.54);
+  const arms=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*1.05,-.5,0);box(p,.4,1.05,.4,0x5b6785,0,-.5,0);body.add(p);p.userData.s=s;return p});
+  const head=new THREE.Group();head.position.set(0,.95,0);root.add(head);box(head,2,1.7,1.7,0xc9d6f5,0,0,0);box(head,1.62,.85,.1,0x0a1020,0,.08,.86,false);
+  const eyeL=glow(head,.32,.46,.06,eyeMat,-.45,.15,.93), eyeR=glow(head,.32,.46,.06,eyeMat,.45,.15,.93);glow(head,.8,.09,.06,eyeMat,0,-.22,.93);
+  const ant=new THREE.Group();ant.position.set(0,.85,0);head.add(ant);box(ant,.12,.5,.12,0x2b3142,0,.25,0,false);glow(ant,.3,.3,.3,bulbMat,0,.65,0);
+  const state={mood:'idle',yaw:0,pitch:0,lx:0,ly:0,kick:0,bounce:0,targetYaw:0,targetPitch:0,targetLx:0,targetLy:0,targetKick:0,targetBounce:0};
+  const colors={idle:0x5ee7f0,happy:0x7bc950,thinking:0xb8c4ff,sad:0xff4d4d,excited:0xffd166};
+  function render(){
+    state.yaw+=(state.targetYaw-state.yaw)*.14;state.pitch+=(state.targetPitch-state.pitch)*.14;
+    state.lx+=(state.targetLx-state.lx)*.18;state.ly+=(state.targetLy-state.ly)*.18;
+    state.kick+=(state.targetKick-state.kick)*.16;state.bounce+=(state.targetBounce-state.bounce)*.14;
+    const c=colors[state.mood]||colors.idle;eyeMat.color.setHex(c);root.rotation.y=state.yaw+state.kick;
+    head.rotation.y=state.lx*.55;head.rotation.x=state.pitch+state.ly*1.35;root.position.y=state.bounce;
+    arms.forEach(a=>a.rotation.z+=(a.userData.s*(state.mood==='excited'?.75:state.mood==='happy'?.35:.12)-a.rotation.z)*.16);
+    eyeL.position.x=-.45+state.lx*.25;eyeR.position.x=.45+state.lx*.25;
+    eyeL.position.y=eyeR.position.y=.15-state.ly*.16;
+    renderer.render(scene,camera);requestAnimationFrame(render)
+  }
+  function setMood(m){state.mood=m;state.targetPitch=m==='sad'?.32:m==='thinking'?-0.18:m==='happy'?-0.05:m==='excited'?-0.1:0;state.targetBounce=m==='excited'?.12:m==='happy'?.05:0}
+  function look(x,y){state.targetLx=Math.max(-.65,Math.min(.65,(x/innerWidth-.5)*1.4));state.targetLy=Math.max(-.42,Math.min(.42,(y/innerHeight-.5)*.95))}
+  function center(){state.targetLx=0;state.targetLy=0}
+  function scroll(progress,dir){state.targetKick=dir*progress*.12;state.targetYaw=dir*progress*.16;state.targetBounce=Math.sin(progress*Math.PI*8)*.04}
+  addEventListener('resize',()=>{const nw=host.clientWidth||w,nh=host.clientHeight||Math.round(nw*1.25);renderer.setSize(nw,nh,false);camera.aspect=nw/nh;camera.updateProjectionMatrix();render()},{passive:true});
+  render();return {setMood,look,center,scroll,render};
+}
+let talkT = null;
+let lastTouchPoint = null;
+function say(t){
+  clearTimeout(talkT);
+  const el = $('say'), bub = $('bubble');
+  el.textContent = ''; bub.classList.add('typing');
+  let i = 0;
+  (function step(){
+    el.textContent = t.slice(0, ++i);
+    if (i < t.length) talkT = setTimeout(step, 22);
+    else bub.classList.remove('typing');
+  })();
+}
+function mood(m){ if (mainRobot3d) mainRobot3d.setMood(m); if (creatorRobot3d) creatorRobot3d.setMood(m); }
+
+/* ---------- Pixel sound effects ---------- */
+let audioCtx = null, lastHoverSfx = 0;
+function unlockAudio(){
+  if (!audioCtx){
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) audioCtx = new Ctx();
+  }
+  if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+}
+function tone(freq, duration, type='square', volume=.035, delay=0){
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime + delay;
+  const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(freq, now);
+  gain.gain.setValueAtTime(.0001, now);
+  gain.gain.exponentialRampToValueAtTime(volume, now + .008);
+  gain.gain.exponentialRampToValueAtTime(.0001, now + duration);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start(now); osc.stop(now + duration + .02);
+}
+function sfxClick(){ unlockAudio(); tone(220,.045,'square',.028); tone(330,.06,'square',.02,.035); }
+function sfxHover(){ unlockAudio(); tone(520,.035,'square',.014); }
+function sfxCorrect(){ unlockAudio(); tone(523,.09,'square',.04); tone(659,.09,'square',.04,.08); tone(784,.16,'square',.045,.16); }
+function sfxWrong(){ unlockAudio(); tone(220,.13,'sawtooth',.04); tone(155,.2,'sawtooth',.035,.11); }
+document.addEventListener('pointerdown', unlockAudio, {passive:true});
+document.addEventListener('click', e => {
+  if (e.target.closest('button')) sfxClick();
+});
+document.addEventListener('pointerover', e => {
+  if (e.pointerType !== 'mouse') return;
+  const button = e.target.closest('button');
+  if (!button || button.disabled || performance.now() - lastHoverSfx < 90) return;
+  lastHoverSfx = performance.now(); sfxHover();
+});
+
+/* ---------- Touch / pointer eye tracking ---------- */
+function eyesFollow(x, y){
+  lastTouchPoint = {x, y};
+  if (mainRobot3d) mainRobot3d.look(x,y);
+}
+function eyesCenter(){
+  lastTouchPoint = null;
+  if (mainRobot3d) mainRobot3d.center();
+}
+addEventListener('pointermove', e => eyesFollow(e.clientX, e.clientY), {passive:true});
+addEventListener('mousemove', e => eyesFollow(e.clientX, e.clientY), {passive:true});
+addEventListener('touchstart', e => { if (e.touches[0]) eyesFollow(e.touches[0].clientX, e.touches[0].clientY); }, {passive:true});
+addEventListener('touchmove', e => { if (e.touches[0]) eyesFollow(e.touches[0].clientX, e.touches[0].clientY); }, {passive:true});
+addEventListener('pointerup', eyesCenter, {passive:true});
+addEventListener('touchend', eyesCenter, {passive:true});
+addEventListener('pointercancel', eyesCenter, {passive:true});
+addEventListener('pointerleave', eyesCenter, {passive:true});
+
+/* ---------- Game state ---------- */
+let S = { name:'', mob:null, log:[], used:new Set(), rpsDone:false, score:0 };
+
+function startRound(){
+  S = { name:S.name, mob:pick(MOBS), log:[], used:new Set(), rpsDone:false, score:S.score };
+  $('intro').classList.add('hidden');
+  $('result').classList.add('hidden');
+  $('board').classList.add('hidden');
+  $('creator').classList.add('hidden');
+  $('game').classList.remove('hidden');
+  $('questionsBox').classList.remove('hidden');
+  $('guessBox').classList.add('hidden');
+  $('rpsStartRow').classList.remove('hidden');
+  $('rpsArena').classList.add('hidden');
+  document.querySelector('.mobstage').classList.add('questioning');
+  $('myHand').textContent = '❔'; $('botHand').textContent = '❔';
+  $('clues').innerHTML = '';
+  $('janith').classList.remove('hop');
+  drawMob($('mob'), S.mob);
+  updateProgress();
+  renderQs();
+  mood('thinking');
+  say(`Hi ${S.name}! I've hidden a mob. Ask me 5 questions, then guess which one it is.`);
+}
+
+function updateProgress(){
+  const n = S.log.length;
+  $('qcount').textContent = n + ' / 5 questions';
+  $('scoreTag').textContent = 'Score ' + S.score;
+  document.querySelectorAll('#dots i').forEach((d, i) => d.classList.toggle('on', i < n));
+}
+
+function renderQs(){
+  const n = S.log.length;
+  const needRps = n === 3 && !S.rpsDone;   // question 4 is the RPS hint
+  const done = n >= 5;
+
+  $('rpsBox').classList.toggle('hidden', !needRps);
+  $('qlist').classList.toggle('hidden', needRps || done);
+  $('questionsBox').classList.toggle('hidden', done);
+  $('guessBox').classList.toggle('hidden', !done);
+  if (done) buildGuess();
+
+  const list = $('qlist');
+  list.innerHTML = '';
+  QS.forEach((Q, i) => {
+    if (S.used.has(i)) return;
+    const b = document.createElement('button');
+    b.className = 'qbtn';
+    b.type = 'button';
+    b.textContent = Q.q;
+    b.disabled = needRps || done;
+    b.onclick = () => ask(i);
+    list.appendChild(b);
+  });
+  animateButtons(list);
+}
+
+function addClue(q, a){
+  const li = document.createElement('li');
+  li.innerHTML = `<b>${q}</b> ${a}`;
+  $('clues').appendChild(li);
+}
+
+function ask(i){
+  if (S.log.length >= 5 || S.used.has(i)) return;
+  const Q = QS[i], m = S.mob;
+  const a = YN.includes(Q.k) ? (m[Q.k] ? 'Yes.' : 'No.') : (Q.k === 'cn' ? m.cn : m.p);
+  S.used.add(i);
+  S.log.push({q:Q.q, a});
+  addClue(Q.q, a);
+  updateProgress();
+  mood('happy');
+  say(a);
+  renderQs();
+  if (S.log.length === 5) say('That is all five questions. Make your guess!');
+}
+
+/* ---------- Rock Paper Scissors hint ---------- */
+$('rpsStart').onclick = () => {
+  $('rpsStartRow').classList.add('hidden');
+  $('rpsArena').classList.remove('hidden');
+  say('Pick your hand!');
+};
+document.querySelectorAll('.rps').forEach(btn => btn.onclick = () => {
+  const me = btn.dataset.c, bot = pick(['rock','paper','scissors']);
+  $('myHand').textContent = RPS_ICON[me];
+  $('botHand').textContent = RPS_ICON[bot];
+  if (me === bot){ say("Tie! Let's go again."); return; }
+  if (BEATS[me] === bot){
+    const a = 'Its body is ' + SHAPE[S.mob.s] + '.';
+    S.log.push({q:'RPS hint', a}); addClue('Hint:', a);
+    S.rpsDone = true; mood('excited');
+    say('You won! ' + a);
+  } else {
+    S.log.push({q:'RPS hint', a:'No hint this round.'}); addClue('Hint:', 'No hint this round.');
+    S.rpsDone = true; mood('sad');
+    say('Janith wins the hand. No hint this time.');
+  }
+  setTimeout(() => {
+    $('rpsArena').classList.add('hidden');
+    $('rpsStartRow').classList.remove('hidden');
+    updateProgress(); renderQs();
+  }, 1400);
+});
+
+/* ---------- Guessing ---------- */
+function buildGuess(){
+  const others = shuffle(MOBS.filter(m => m !== S.mob)).slice(0, 3);
+  const opts = shuffle([S.mob, ...others]);
+  const box = $('opts');
+  box.innerHTML = '';
+  opts.forEach(m => {
+    const b = document.createElement('button');
+    b.className = 'qbtn opt';
+    b.type = 'button';
+    b.textContent = m.n;
+    b.onclick = () => finish(m === S.mob);
+    box.appendChild(b);
+  });
+  animateButtons(box);
+}
+
+function finish(won){
+  $('game').classList.add('hidden');
+  $('result').classList.remove('hidden');
+  drawMob($('reveal'), S.mob);
+  $('resTitle').textContent = won ? 'You got it!' : 'Janith wins this one!';
+  $('resText').textContent = `It was a ${S.mob.n}. ${S.mob.p}.`;
+  if (won){
+    S.score += 10;
+    sfxCorrect();
+    mood('excited');
+    $('janith').classList.add('hop');
+    confetti();
+    say('Wow, you beat me! +10 points.');
+  } else {
+    sfxWrong();
+    mood('sad');
+    $('result').classList.add('shake');
+    setTimeout(() => $('result').classList.remove('shake'), 400);
+    say('Ha! Better luck next time.');
+  }
+  recordRound(won);
+}
+
+function recordRound(won){
+  const d = load();
+  const p = d.players[S.name] || (d.players[S.name] = {pts:0, w:0, l:0});
+  if (won){ p.pts += 10; p.w++; } else p.l++;
+  d.hist.unshift({name:S.name, mob:S.mob.n, won});
+  d.hist = d.hist.slice(0, 8);
+  save(d);
+  renderBoard();
+}
+
+function renderBoard(){
+  const d = load();
+  const list = Object.entries(d.players).sort((a,b) => b[1].pts - a[1].pts).slice(0, 10);
+  $('boardList').innerHTML = list.length ? '' : '<li class="muted">No players yet. Be the first!</li>';
+  list.forEach(([name, p], i) => {
+    const li = document.createElement('li');
+    li.className = 'rank' + (name === S.name ? ' me' : '');
+    li.innerHTML = `<span class="pos">${i+1}</span><span class="nm"></span><span class="sc">${p.pts}</span><span class="wl">${p.w}W ${p.l}L</span>`;
+    li.querySelector('.nm').textContent = name;
+    $('boardList').appendChild(li);
+  });
+  $('histList').innerHTML = d.hist.length ? '' : '<li class="muted">No rounds yet.</li>';
+  d.hist.forEach(h => {
+    const li = document.createElement('li');
+    li.className = 'hist';
+    li.innerHTML = `<b></b><span class="${h.won ? 'won' : 'lost'}">${h.won ? 'WON' : 'LOST'}</span><small>vs ${h.mob}</small>`;
+    li.querySelector('b').textContent = h.name;
+    $('histList').appendChild(li);
+  });
+}
+
+/* ---------- Confetti ---------- */
+function confetti(){
+  const box = $('confetti');
+  const cols = ['#ffd166','#5ee7f0','#7bc950','#ff4d4d','#ffffff'];
+  for (let i = 0; i < 60; i++){
+    const d = document.createElement('i');
+    d.style.left = Math.random() * 100 + 'vw';
+    d.style.background = pick(cols);
+    d.style.animationDelay = Math.random() * .6 + 's';
+    box.appendChild(d);
+    setTimeout(() => d.remove(), 3800);
+  }
+}
+
+
+/* ---------- Scroll motion system ---------- */
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const revealEls = [...document.querySelectorAll('.reveal')];
+if (!reduceMotion && 'IntersectionObserver' in window){
+  const io = new IntersectionObserver(entries => entries.forEach(entry => {
+    if (!entry.isIntersecting) return;
+    entry.target.classList.add('in','scroll-shake');
+    setTimeout(() => entry.target.classList.remove('scroll-shake'), 240);
+    if (entry.target.id === 'stage') mood('happy');
+    if (entry.target.id === 'questionsBox') mood('thinking');
+  }), {threshold:.16, rootMargin:'0px 0px -8% 0px'});
+  revealEls.forEach(el => io.observe(el));
+} else revealEls.forEach(el => el.classList.add('in'));
+let ticking = false, lastY = scrollY;
+function updateScrollScene(){
+  const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+  const progress = Math.min(1, Math.max(0, scrollY / max));
+  const dir = scrollY >= lastY ? 1 : -1;
+  lastY = scrollY;
+  if (!reduceMotion){
+    $('scrollFill').style.transform = `scaleX(${Math.max(.08, progress)})`;
+    document.querySelector('.stars-a').style.transform = `translate3d(0,${progress*26}px,0)`;
+    document.querySelector('.stars-b').style.transform = `translate3d(0,${progress*58}px,0)`;
+    document.querySelector('.cloud-a').style.transform = `translate3d(${progress*90}px,${progress*34}px,0)`;
+    document.querySelector('.cloud-b').style.transform = `translate3d(${-progress*64}px,${progress*72}px,0) scale(.72)`;
+    $('janith').style.transform = `translate3d(0,${Math.sin(progress*Math.PI*8)*8}px,0) rotate(${dir*progress*7}deg)`;
+    if (mainRobot3d) mainRobot3d.scroll(progress,dir);
+    if (lastTouchPoint) eyesFollow(lastTouchPoint.x, lastTouchPoint.y);
+    const milestone = Math.min(4, Math.floor(progress*5));
+    document.querySelectorAll('.milestone').forEach((el,i)=>el.classList.toggle('is-on',i<=milestone));
+    const active = document.querySelectorAll('.milestone')[milestone];
+    if (active && active.dataset.hit !== String(milestone)){ active.dataset.hit=String(milestone); active.classList.add('pixel-flash'); setTimeout(()=>active.classList.remove('pixel-flash'),380); }
+  }
+  ticking=false;
+}
+addEventListener('scroll',()=>{if(!ticking){requestAnimationFrame(updateScrollScene);ticking=true}},{passive:true});
+addEventListener('resize',updateScrollScene); updateScrollScene();
+let bottomBurst=false;
+addEventListener('scroll',()=>{ if (!reduceMotion && !bottomBurst && scrollY + innerHeight >= document.documentElement.scrollHeight - 18){ bottomBurst=true; confetti(); mood('excited'); } },{passive:true});
+function animateButtons(root){
+  if (reduceMotion) return;
+  [...root.querySelectorAll('.qbtn,.opt')].forEach((b,i)=>{b.classList.add('stagger');b.style.animationDelay=(i*55)+'ms';requestAnimationFrame(()=>b.classList.add('in'));});
+}
+
+/* ---------- Guided tour (first visit only) ---------- */
+const STEPS = [
+  {sel:'#janith',   t:'This is Janith, your robot host. He picks the mob and reacts to every move you make.'},
+  {sel:'#qlist',    t:'Ask 5 questions to narrow it down. Question 4 is a Rock Paper Scissors hint.'},
+  {sel:'#boardBtn', t:'Win rounds to earn points. Your scores show up on the scoreboard.'},
+  {sel:'#creatorBtn', t:'Meet the creator, Janith.'}
+];
+let tourI = 0;
+function tourShow(){
+  if (tourI >= STEPS.length) return tourEnd();
+  const st = STEPS[tourI], el = document.querySelector(st.sel);
+  if (!el || !el.offsetParent){ tourI++; return tourShow(); }
+  $('tour').classList.remove('hidden');
+  const r = el.getBoundingClientRect();
+  Object.assign($('tourHole').style, {
+    left: (r.left - 6) + 'px', top: (r.top - 6) + 'px',
+    width: (r.width + 12) + 'px', height: (r.height + 12) + 'px'
+  });
+  $('tourText').textContent = st.t;
+  $('tourCount').textContent = (tourI + 1) + ' / ' + STEPS.length;
+  $('tourNext').textContent = tourI === STEPS.length - 1 ? 'Done' : 'Next';
+  const below = r.bottom + 200 < innerHeight;
+  $('tourCard').style.top = (below ? r.bottom + 18 : Math.max(12, r.top - 190)) + 'px';
+}
+function tourEnd(){
+  $('tour').classList.add('hidden');
+  const d = load(); d.tour = 1; save(d);
+}
+$('tourNext').onclick = () => { tourI++; tourShow(); };
+$('tourSkip').onclick = tourEnd;
+window.addEventListener('resize', () => { if (!$('tour').classList.contains('hidden')) tourShow(); });
+
+/* ---------- Buttons ---------- */
+$('nameForm').onsubmit = e => {
+  e.preventDefault();
+  const n = $('nameInput').value.trim();
+  if (!n){
+    $('intro').classList.add('shake');
+    setTimeout(() => $('intro').classList.remove('shake'), 400);
+    return;
+  }
+  S.name = n;
+  startRound();
+  const d = load();
+  if (!d.tour){ tourI = 0; setTimeout(tourShow, 300); }
+};
+
+$('againBtn').onclick = startRound;
+
+function toggle(panelId, btnId){
+  const p = $(panelId), b = $(btnId);
+  const open = p.classList.toggle('hidden') === false;
+  if (open) p.classList.add('in');
+  b.setAttribute('aria-expanded', String(open));
+  return open;
+}
+$('boardBtn').onclick = () => { if (toggle('board','boardBtn')) renderBoard(); };
+$('creatorBtn').onclick = () => toggle('creator','creatorBtn');
+
+$('updateOk').onclick = () => {
+  $('update').classList.add('hidden');
+  const d = load(); d.upd = 2; save(d);
+};
+
+/* ---------- Setup ---------- */
+// Mount the supplied 3D robot in the main stage and creator card.
+(function(){
+  mainRobot3d = createRobot3D($('robot3d'));
+  creatorRobot3d = createRobot3D(document.querySelector('#creatorRobot .robot3d-host'));
+})();
+
+(function init(){
+  mood('idle');
+  say("Hey! I'm Janith. Type your name and let's play.");
+  renderBoard();
+  const d = load();
+  if (d.upd !== 2) $('update').classList.remove('hidden');
+})();
+</script>
+</body>
+</html>
