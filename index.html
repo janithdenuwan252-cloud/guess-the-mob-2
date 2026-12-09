@@ -391,7 +391,7 @@ let currentUser = null;
 let gameUnlocked = false;
 async function redeemGameAccessCode(event){
   event.preventDefault();
-  const input = $('accessCode'), msg = $('accessMsg'), button = $('accessForm button');
+  const input = $('accessCode'), msg = $('accessMsg'), button = document.querySelector('#accessForm button');
   const code = input.value.trim().toUpperCase();
   if (!code) return;
   button.disabled = true;
