@@ -390,7 +390,8 @@ let currentUser = null;
 
 let gameUnlocked = false;
 function unlockGame(){
-  unlockGame();
+  gameUnlocked = true;
+  $('accessGate').classList.add('hidden');
 }
 async function redeemGameAccessCode(event){
   event.preventDefault();
