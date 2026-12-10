@@ -233,12 +233,19 @@ h3{color:#b9eaff;text-shadow:0 0 12px rgba(161,182,255,.55)}
 <body>
 <div id="accessGate" class="access-gate" role="dialog" aria-modal="true" aria-labelledby="accessTitle">
   <div class="access-card">
-    <h2 id="accessTitle">Enter access code</h2>
-    <p class="muted">Ask the host for a one-time code to enter Guess the Mob. Each code works once.</p>
-    <form id="accessForm" autocomplete="off">
-      <input id="accessCode" class="input" maxlength="80" placeholder="MOB-XXXXXX-XXXXXX-XXXXXX" aria-label="One-time access code" required>
-      <button class="btn" type="submit">Enter the game</button>
-    </form>
+    <div id="accessSignInStep">
+      <h2 id="accessTitle">Sign in to play</h2>
+      <p class="muted">Sign in with Google first. A small popup will open, and this game page will stay here.</p>
+      <button id="accessGoogleBtn" class="btn" type="button">Sign in with Google</button>
+    </div>
+    <div id="accessCodeStep" class="hidden">
+      <h2>Enter access code</h2>
+      <p class="muted">Now enter your one-time code. Each code works once.</p>
+      <form id="accessForm" autocomplete="off">
+        <input id="accessCode" class="input" maxlength="80" placeholder="MOB-XXXXXX-XXXXXX-XXXXXX" aria-label="One-time access code" required>
+        <button class="btn" type="submit">Enter the game</button>
+      </form>
+    </div>
     <p id="accessMsg" class="access-msg" role="status"></p>
   </div>
 </div>
@@ -391,10 +398,12 @@ let currentUser = null;
 let gameUnlocked = false;
 function unlockGame(){
   gameUnlocked = true;
+  sessionStorage.setItem('guessTheMobAccess', '1');
   $('accessGate').classList.add('hidden');
 }
 async function redeemGameAccessCode(event){
   event.preventDefault();
+  if (!currentUser){ setAuthMessage('Sign in with Google first.', true); return; }
   const input = $('accessCode'), msg = $('accessMsg'), button = document.querySelector('#accessForm button');
   const code = input.value.trim().toUpperCase();
   if (!code) return;
@@ -424,12 +433,18 @@ function load(){
 function save(d){ try { localStorage.setItem('guessTheMob', JSON.stringify(d)); } catch(e){} }
 function authLabel(user){ return user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email?.split('@')[0] || 'Player'; }
 function setAuthMessage(text, error=false){ const el = $('authMsg'); if (el){ el.textContent = text; el.style.color = error ? 'var(--redstone)' : 'var(--diamond)'; } }
+function updateAccessStep(){
+  const signedIn = !!currentUser;
+  $('accessSignInStep').classList.toggle('hidden', signedIn);
+  $('accessCodeStep').classList.toggle('hidden', !signedIn);
+}
 function updateAuthUI(user){
   currentUser = user || null;
   $('authSignedOut').classList.toggle('hidden', !!currentUser);
   $('authSignedIn').classList.toggle('hidden', !currentUser);
+  updateAccessStep();
   if (currentUser){
-    unlockGame();
+    if (sessionStorage.getItem('guessTheMobAccess') === '1') unlockGame();
     const label = authLabel(currentUser);
     $('signedInAs').textContent = 'Signed in as ' + label;
     if (!$('nameInput').value) $('nameInput').value = label.slice(0, 16);
@@ -438,11 +453,27 @@ function updateAuthUI(user){
 }
 async function signInWithGoogle(){
   setAuthMessage('Opening Google sign-in…');
-  const {error} = await sb.auth.signInWithOAuth({provider:'google', options:{redirectTo: window.location.href}});
-  if (error) setAuthMessage(error.message, true);
+  const {data, error} = await sb.auth.signInWithOAuth({provider:'google', options:{redirectTo: window.location.origin + window.location.pathname, skipBrowserRedirect:true}});
+  if (error){ setAuthMessage(error.message, true); return; }
+  const popup = window.open(data.url, 'guess_the_mob_google_login', 'width=520,height=720,menubar=no,toolbar=no');
+  if (!popup){ window.location.href = data.url; return; }
+  const deadline = Date.now() + 120000;
+  const watcher = setInterval(async () => {
+    const {data: sessionData} = await sb.auth.getSession();
+    if (sessionData.session?.user){
+      clearInterval(watcher);
+      try { popup.close(); } catch(e){}
+      updateAuthUI(sessionData.session.user);
+    } else if (popup.closed || Date.now() > deadline){
+      clearInterval(watcher);
+      if (!popup.closed) popup.close();
+      setAuthMessage('Google sign-in was cancelled or timed out.', true);
+    }
+  }, 500);
 }
 $('googleBtn').onclick = signInWithGoogle;
-$('signOutBtn').onclick = async () => { await sb.auth.signOut(); updateAuthUI(null); gameUnlocked = false; $('accessGate').classList.remove('hidden'); setAuthMessage('Sign in with Gmail to save your score for everyone.'); };
+$('accessGoogleBtn').onclick = signInWithGoogle;
+$('signOutBtn').onclick = async () => { await sb.auth.signOut(); sessionStorage.removeItem('guessTheMobAccess'); updateAuthUI(null); gameUnlocked = false; $('accessGate').classList.remove('hidden'); setAuthMessage('Sign in with Gmail to save your score for everyone.'); };
 sb.auth.onAuthStateChange((_event, session) => updateAuthUI(session?.user || null));
 
 /* ---------- Mobs ---------- */
