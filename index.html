@@ -393,6 +393,7 @@ const $ = id => document.getElementById(id);
 const SUPABASE_URL = 'https://unqgqdzqvfnjtsevmlxx.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_YPGqp3MNyHNXReg7tzzqXA_ZJhymuzF';
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const HOST_EMAIL = 'janithdenuwan252@gmail.com';
 let currentUser = null;
 
 let gameUnlocked = false;
@@ -401,9 +402,13 @@ function unlockGame(){
   sessionStorage.setItem('guessTheMobAccess', '1');
   $('accessGate').classList.add('hidden');
 }
+function isHost(user=currentUser){
+  return user?.email?.trim().toLowerCase() === HOST_EMAIL;
+}
 async function redeemGameAccessCode(event){
   event.preventDefault();
   if (!currentUser){ setAuthMessage('Sign in with Google first.', true); return; }
+  if (isHost()){ unlockGame(); return; }
   const input = $('accessCode'), msg = $('accessMsg'), button = document.querySelector('#accessForm button');
   const code = input.value.trim().toUpperCase();
   if (!code) return;
@@ -436,7 +441,7 @@ function setAuthMessage(text, error=false){ const el = $('authMsg'); if (el){ el
 function updateAccessStep(){
   const signedIn = !!currentUser;
   $('accessSignInStep').classList.toggle('hidden', signedIn);
-  $('accessCodeStep').classList.toggle('hidden', !signedIn);
+  $('accessCodeStep').classList.toggle('hidden', !signedIn || isHost());
 }
 function updateAuthUI(user){
   currentUser = user || null;
@@ -444,11 +449,13 @@ function updateAuthUI(user){
   $('authSignedIn').classList.toggle('hidden', !currentUser);
   updateAccessStep();
   if (currentUser){
-    if (sessionStorage.getItem('guessTheMobAccess') === '1') unlockGame();
+    if (isHost() || sessionStorage.getItem('guessTheMobAccess') === '1') unlockGame();
     const label = authLabel(currentUser);
-    $('signedInAs').textContent = 'Signed in as ' + label;
-    if (!$('nameInput').value) $('nameInput').value = label.slice(0, 16);
-    setAuthMessage('Signed in. Your wins will appear on the shared scoreboard.');
+    const host = isHost();
+    $('signedInAs').textContent = host ? 'Signed in as Host' : 'Signed in as ' + label;
+    $('nameInput').readOnly = host;
+    $('nameInput').value = host ? 'Host' : (($('nameInput').value && $('nameInput').value !== 'Host') ? $('nameInput').value : label.slice(0, 16));
+    setAuthMessage(host ? 'Host access enabled. Your scoreboard name is Host.' : 'Signed in. Your wins will appear on the shared scoreboard.');
   }
 }
 async function signInWithGoogle(){
@@ -473,7 +480,7 @@ async function signInWithGoogle(){
 }
 $('googleBtn').onclick = signInWithGoogle;
 $('accessGoogleBtn').onclick = signInWithGoogle;
-$('signOutBtn').onclick = async () => { await sb.auth.signOut(); sessionStorage.removeItem('guessTheMobAccess'); updateAuthUI(null); gameUnlocked = false; $('accessGate').classList.remove('hidden'); setAuthMessage('Sign in with Gmail to save your score for everyone.'); };
+$('signOutBtn').onclick = async () => { await sb.auth.signOut(); sessionStorage.removeItem('guessTheMobAccess'); updateAuthUI(null); gameUnlocked = false; $('nameInput').readOnly = false; $('nameInput').value = ''; $('accessGate').classList.remove('hidden'); setAuthMessage('Sign in with Gmail to save your score for everyone.'); };
 sb.auth.onAuthStateChange((_event, session) => updateAuthUI(session?.user || null));
 
 /* ---------- Mobs ---------- */
