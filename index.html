@@ -389,6 +389,9 @@ const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let currentUser = null;
 
 let gameUnlocked = false;
+function unlockGame(){
+  unlockGame();
+}
 async function redeemGameAccessCode(event){
   event.preventDefault();
   const input = $('accessCode'), msg = $('accessMsg'), button = document.querySelector('#accessForm button');
@@ -405,8 +408,7 @@ async function redeemGameAccessCode(event){
     input.select();
     return;
   }
-  gameUnlocked = true;
-  $('accessGate').classList.add('hidden');
+  unlockGame();
 }
 $('accessForm').onsubmit = redeemGameAccessCode;
 $('accessCode').addEventListener('input', () => { $('accessCode').value = $('accessCode').value.toUpperCase(); });
@@ -426,6 +428,7 @@ function updateAuthUI(user){
   $('authSignedOut').classList.toggle('hidden', !!currentUser);
   $('authSignedIn').classList.toggle('hidden', !currentUser);
   if (currentUser){
+    unlockGame();
     const label = authLabel(currentUser);
     $('signedInAs').textContent = 'Signed in as ' + label;
     if (!$('nameInput').value) $('nameInput').value = label.slice(0, 16);
@@ -438,7 +441,7 @@ async function signInWithGoogle(){
   if (error) setAuthMessage(error.message, true);
 }
 $('googleBtn').onclick = signInWithGoogle;
-$('signOutBtn').onclick = async () => { await sb.auth.signOut(); updateAuthUI(null); setAuthMessage('Sign in with Gmail to save your score for everyone.'); };
+$('signOutBtn').onclick = async () => { await sb.auth.signOut(); updateAuthUI(null); gameUnlocked = false; $('accessGate').classList.remove('hidden'); setAuthMessage('Sign in with Gmail to save your score for everyone.'); };
 sb.auth.onAuthStateChange((_event, session) => updateAuthUI(session?.user || null));
 
 /* ---------- Mobs ---------- */
