@@ -250,10 +250,11 @@ h3{color:#b9eaff;text-shadow:0 0 12px rgba(161,182,255,.55)}
 <header class="top">
   <div class="lhs">
     <button id="boardBtn" class="icon-btn" type="button" aria-expanded="false" aria-controls="board" aria-label="Show scoreboard" title="Scoreboard"><svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect x="3" y="1" width="10" height="7" fill="#ffd166"/><rect x="1" y="2" width="2" height="4" fill="#ffd166"/><rect x="13" y="2" width="2" height="4" fill="#ffd166"/><rect x="7" y="8" width="2" height="2" fill="#ffd166"/><rect x="5" y="10" width="6" height="2" fill="#ffd166"/><rect x="4" y="13" width="8" height="2" fill="#b8861b"/></svg></button>
-    <div class="brand">GUESS THE MOB</div>
+  <div class="brand">GUESS THE MOB</div>
   </div>
   <div class="header-actions">
-    <button id="mpBtn" class="header-chip" type="button">PLAY ONLINE</button>
+    <button id="soloBtn" class="header-chip" type="button">SINGLE PLAYER</button>
+    <button id="mpBtn" class="header-chip" type="button">MULTIPLAYER</button>
     <button id="shopBtn" class="header-chip" type="button">SKINS</button>
     <button id="friendsBtn" class="header-chip" type="button">FRIENDS</button>
     <button id="creatorBtn" class="made header-chip" type="button" aria-expanded="false" aria-controls="creator">ABOUT</button>
@@ -332,8 +333,8 @@ h3{color:#b9eaff;text-shadow:0 0 12px rgba(161,182,255,.55)}
   </section>
 
   <section id="mpPanel" class="panel feature-panel hidden" aria-labelledby="mpTitle">
-    <div class="row"><h2 id="mpTitle">Play Online</h2><button class="feature-back" id="mpBack" type="button">Back</button></div>
-    <p class="muted">Create a room and invite one signed-in player. Take turns asking questions, then guess the hidden mob. Supabase keeps the room and referee state in sync.</p>
+    <div class="row"><h2 id="mpTitle">Two-Player Multiplayer</h2><button class="feature-back" id="mpBack" type="button">Back</button></div>
+    <p class="muted">One player chooses and hides a mob; the other asks up to five questions and guesses. The hider answers manually. A correct guess earns 10 points, then the roles swap for the next round.</p>
     <p id="mpFeedback" class="feature-feedback" role="status"></p>
     <div id="mpLobby" class="mp-lobby">
       <button id="createRoomBtn" class="btn" type="button">Create room</button>
@@ -353,10 +354,10 @@ h3{color:#b9eaff;text-shadow:0 0 12px rgba(161,182,255,.55)}
     </div>
   </section>
 
-  <!-- Step 1: name -->
+  <!-- Solo mode -->
   <section id="intro" class="panel reveal reveal-right">
-    <h2>Insert your name</h2>
-    <p class="muted">A Minecraft mob is hidden. Ask 5 questions, then guess it.</p>
+    <h2>Single Player</h2>
+    <p class="muted">Play solo against the robot host: ask five questions, then guess the hidden Minecraft mob.</p>
     <div class="authbox" id="authBox">
       <div id="authSignedOut">
         <div class="auth-row"><strong>Join the shared scoreboard</strong><button id="googleBtn" class="btn auth-btn" type="button">Sign in with Google</button></div>
@@ -368,7 +369,7 @@ h3{color:#b9eaff;text-shadow:0 0 12px rgba(161,182,255,.55)}
     </div>
     <form id="nameForm" autocomplete="off">
       <input id="nameInput" class="input" maxlength="16" placeholder="Your name">
-      <button class="btn" type="submit">Accept the challenge</button>
+      <button class="btn" type="submit">START SINGLE-PLAYER GAME</button>
     </form>
   </section>
 
@@ -992,8 +993,19 @@ $('againBtn').onclick = startRound;
 
 function toggle(panelId, btnId){
   const p = $(panelId), b = $(btnId);
+  const otherId = panelId === 'board' ? 'creator' : 'board';
+  const otherBtnId = panelId === 'board' ? 'creatorBtn' : 'boardBtn';
+  if (document.body.classList.contains('feature-view-open')) {
+    if (typeof window.closeGameFeatureViews === 'function') window.closeGameFeatureViews();
+    $(otherId).classList.add('hidden');
+    $(otherBtnId).setAttribute('aria-expanded','false');
+    p.classList.remove('hidden'); p.classList.add('in');
+    b.setAttribute('aria-expanded','true');
+    p.scrollIntoView({behavior:'smooth',block:'start'});
+    return true;
+  }
   const open = p.classList.toggle('hidden') === false;
-  if (open) p.classList.add('in');
+  if (open) { p.classList.add('in'); $(otherId).classList.add('hidden'); $(otherBtnId).setAttribute('aria-expanded','false'); }
   b.setAttribute('aria-expanded', String(open));
   return open;
 }

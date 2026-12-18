@@ -7,6 +7,7 @@
   let featureUserId = null;
   let accountLoadVersion = 0;
   let friendLoadVersion = 0;
+  let featureReturnScrollY = 0;
   let profile = null;
   let skins = [];
   let ownedSkins = new Set();
@@ -14,7 +15,7 @@
   let roomState = null;
   let roomChannel = null;
   let roomRefreshTimer = null;
-  let roomRequestPending = false;
+  let roomRequestVersion = 0;
 
   const featureMessage = (id, text, error=false) => {
     const el = $(id);
@@ -27,13 +28,22 @@
     if (result.error) throw result.error;
     return result.data;
   };
-  const showPanel = id => {
-    FEATURE_PANELS.forEach(panelId => $(panelId).classList.toggle('hidden', panelId !== id));
-    $('board').classList.add('hidden');
-    $('creator').classList.add('hidden');
-    $(id).scrollIntoView({behavior:'smooth',block:'start'});
+  const closeAllFeaturePanels = () => {
+    FEATURE_PANELS.forEach(panelId => $(panelId).classList.add('hidden'));
+    document.body.classList.remove('feature-view-open');
   };
-  const closePanel = id => $(id).classList.add('hidden');
+  window.closeGameFeatureViews = closeAllFeaturePanels;
+  const showPanel = id => {
+    if (!document.body.classList.contains('feature-view-open')) featureReturnScrollY=window.scrollY;
+    FEATURE_PANELS.forEach(panelId => $(panelId).classList.toggle('hidden', panelId !== id));
+    document.body.classList.add('feature-view-open');
+    window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  };
+  const closePanel = id => {
+    $(id).classList.add('hidden');
+    document.body.classList.remove('feature-view-open');
+    window.scrollTo({top:featureReturnScrollY,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  };
   const requireSignIn = id => {
     if (currentUser) return true;
     featureMessage(id, 'Sign in with Google first to use profiles, skins, friends, and online rooms.', true);
@@ -64,7 +74,11 @@
       ownedSkins = new Set();
       pendingSkins = new Set();
       roomState = null;
+      roomRequestVersion++;
+      clearTimeout(roomRefreshTimer);
       if (roomChannel) { sb.removeChannel(roomChannel); roomChannel = null; }
+      $('mpRoom').classList.add('hidden'); $('mpLobby').classList.remove('hidden');
+      $('mpQuestionLog').replaceChildren(); $('mpActions').replaceChildren(); $('roomStatus').textContent=''; $('roomCodeDisplay').textContent='';
       $('profileBtn').textContent = '';
       $('profileBtn').innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="2"/><path d="M4 21c.8-4.2 3.4-6.3 8-6.3s7.2 2.1 8 6.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
       $('profileName').value = '';
@@ -86,6 +100,12 @@
     featureUserId = user.id;
     const requestVersion = ++accountLoadVersion;
     friendLoadVersion++;
+    roomRequestVersion++;
+    clearTimeout(roomRefreshTimer);
+    if (roomChannel) { sb.removeChannel(roomChannel); roomChannel=null; }
+    roomState=null;
+    $('mpRoom').classList.add('hidden'); $('mpLobby').classList.remove('hidden');
+    $('mpQuestionLog').replaceChildren(); $('mpActions').replaceChildren(); $('roomStatus').textContent=''; $('roomCodeDisplay').textContent='';
     const isCurrentAccount = () => requestVersion === accountLoadVersion && currentUser?.id === user.id;
     profile = null;
     skins = [];
@@ -152,10 +172,19 @@
       already_in_active_room:'You already have an active room. Resume it or finish it before joining another.',
       room_not_ready:'Wait for another player to join before starting.',
       round_in_progress:'This round is already in progress.',
+      not_room_member:'This room is only available to its two players.',
+      hider_only:'Only the hider can choose the hidden mob or answer questions.',
+      guesser_only:'Only the guesser can ask questions and guess.',
+      target_not_selected:'Wait for the hider to choose a mob first.',
+      target_already_selected:'The hidden mob has already been locked in for this round.',
       not_your_turn:'It is the other player’s turn.',
       questions_finished:'All five questions have been asked.',
       question_already_used:'Choose a question you have not asked yet.',
-      ask_five_questions_first:'Ask all five questions before guessing.',
+      ask_at_least_one_question_first:'Ask at least one question before guessing.',
+      answer_required:'Enter an answer before sending it.',
+      answer_too_long:'Keep your answer under 160 characters.',
+      answer_yes_no_or_not_sure:'Answer with Yes, No, or Not sure.',
+      no_question_pending:'There is no unanswered question right now.',
       already_guessed:'You already guessed this round.',
       invalid_mob:'Choose a mob from the list.',
       player_not_found:'No player has that ID. Check the nine digits.',
@@ -167,6 +196,20 @@
     if (message.includes('player_id_exhausted')) return 'No new player IDs are available right now.';
     return message.length > 180 ? message.slice(0,177) + '…' : message;
   }
+
+  $('soloBtn').addEventListener('click', () => {
+    closeAllFeaturePanels();
+    $('board').classList.add('hidden'); $('creator').classList.add('hidden');
+    $('boardBtn').setAttribute('aria-expanded','false'); $('creatorBtn').setAttribute('aria-expanded','false');
+    const target=!$('result').classList.contains('hidden')?$('result'):(!$('game').classList.contains('hidden')?$('game'):$('intro'));
+    target.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape' && document.body.classList.contains('feature-view-open')){
+      const active=FEATURE_PANELS.find(id=>!$(id).classList.contains('hidden'));
+      if(active) closePanel(active);
+    }
+  });
 
   $('profileBtn').addEventListener('click', () => {
     showPanel('profilePanel');
@@ -467,7 +510,8 @@
       });
   }
   function setRoomState(state) {
-    if (!state || state.protocol_version!==1) throw new Error('This game version cannot open that room. Refresh the page and try again.');
+    if (!state || state.protocol_version!==2) throw new Error('This game version cannot open that room. Refresh the page and try again.');
+    if (!currentUser || (state.player1?.id!==currentUser.id && state.player2?.id!==currentUser.id)) throw new Error('This room is not available to the signed-in player.');
     const previousStatus=roomState?.status;
     roomState=state;
     localStorage.setItem('guessTheMobMpRoom',state.room_code);
@@ -480,14 +524,15 @@
     if (state.status==='complete' && previousStatus!=='complete') refreshShop().catch(error=>featureMessage('shopFeedback',humanError(error),true));
   }
   async function loadRoom(code) {
-    if (!currentUser || !code || roomRequestPending) return;
-    roomRequestPending=true;
+    if (!currentUser || !code) return;
+    const requestVersion=++roomRequestVersion;
+    const requestUserId=currentUser.id;
     try {
       const state=await rpc('get_mob_room_state',{p_room_code:code});
-      roomRequestPending=false;
+      if (requestVersion!==roomRequestVersion || currentUser?.id!==requestUserId || state?.room_code!==code) return;
       setRoomState(state);
     } catch(error) {
-      roomRequestPending=false;
+      if (requestVersion!==roomRequestVersion || currentUser?.id!==requestUserId) return;
       if (roomState?.room_code!==code) {
         $('mpRoom').classList.add('hidden');
         $('mpLobby').classList.remove('hidden');
@@ -497,11 +542,20 @@
   }
   async function roomAction(name,args={}) {
     if (!currentUser) { setRoomMessage('Sign in before taking a turn.',true); return null; }
+    const requestUserId=currentUser.id;
+    const expectedRoomId=args.p_room_id||null;
     try {
-      const state=await rpc(name,args);
-      setRoomState(state?.state || state);
-      return state;
-    } catch(error){ roomError(error); return null; }
+      const result=await rpc(name,args);
+      const state=result?.state||result;
+      if (currentUser?.id!==requestUserId) return null;
+      if (expectedRoomId && (roomState?.room_id!==expectedRoomId || state?.room_id!==expectedRoomId)) return null;
+      roomRequestVersion++;
+      setRoomState(state);
+      return result;
+    } catch(error){
+      if(currentUser?.id!==requestUserId || (expectedRoomId && roomState?.room_id!==expectedRoomId)) return null;
+      roomError(error); return null;
+    }
   }
   $('createRoomBtn').onclick=async()=>{
     if (!requireSignIn('mpFeedback')) return;
@@ -523,6 +577,7 @@
     catch { setRoomMessage('Room code: '+roomState.room_code); }
   };
   $('leaveRoomBtn').onclick=()=>{
+    roomRequestVersion++;
     if (roomChannel) { sb.removeChannel(roomChannel); roomChannel=null; }
     roomState=null;
     localStorage.removeItem('guessTheMobMpRoom');
@@ -546,21 +601,55 @@
   function button(label,className,handler,disabled=false) {
     const b=document.createElement('button'); b.type='button'; b.className=className; b.textContent=label; b.disabled=disabled; b.onclick=handler; return b;
   }
+  function appendMobSelect(actions,labelText,buttonText,onSubmit) {
+    const form=document.createElement('form'); form.className='room-select-form';
+    const label=document.createElement('label'); label.textContent=labelText; label.htmlFor='mpMobChoice';
+    const select=document.createElement('select'); select.id='mpMobChoice'; select.className='input'; select.required=true;
+    const placeholder=document.createElement('option'); placeholder.value=''; placeholder.textContent='Choose a mob…'; placeholder.disabled=true; placeholder.selected=true; select.appendChild(placeholder);
+    for (const mob of MOBS) { const option=document.createElement('option'); option.value=mob.n; option.textContent=mob.n; select.appendChild(option); }
+    const submit=button(buttonText,'btn',null); submit.type='submit';
+    form.append(label,select,submit);
+    form.addEventListener('submit',event=>{event.preventDefault();if(select.value)onSubmit(select.value);});
+    actions.appendChild(form);
+  }
+  function appendGuessForm(actions,state) {
+    appendMobSelect(actions,'Make your guess','SUBMIT GUESS',mobName=>roomAction('guess_mob',{p_room_id:state.room_id,p_mob_name:mobName}));
+  }
+  function appendAnswerControls(actions,state,pendingQuestion) {
+    if (['h','b','f','g','t'].includes(pendingQuestion.question_key)) {
+      for (const answer of ['Yes','No','Not sure']) {
+        actions.appendChild(button(answer.toUpperCase(),'qbtn',()=>roomAction('answer_mob_question',{p_room_id:state.room_id,p_answer:answer})));
+      }
+      return;
+    }
+    const form=document.createElement('form'); form.className='room-select-form';
+    const label=document.createElement('label'); label.textContent='Your answer'; label.htmlFor='mpHiderAnswer';
+    const input=document.createElement('input'); input.id='mpHiderAnswer'; input.className='input'; input.type='text'; input.maxLength=160; input.required=true; input.autocomplete='off'; input.placeholder='Type a helpful answer';
+    const submit=button('SEND ANSWER','btn',null); submit.type='submit';
+    form.append(label,input,submit);
+    form.addEventListener('submit',event=>{event.preventDefault();const answer=input.value.trim();if(answer)roomAction('answer_mob_question',{p_room_id:state.room_id,p_answer:answer});});
+    actions.appendChild(form);
+    input.focus({preventScroll:true});
+  }
   function renderQuestionLog(state) {
     const list=$('mpQuestionLog'); list.replaceChildren();
     (state.question_log||[]).forEach((item,index)=>{
       const li=document.createElement('li');
       const actor=item.player_id===state.player1?.id?state.player1:state.player2;
       const who=document.createElement('b'); who.textContent='Q'+(index+1)+' · '+(actor?.display_name||'Player')+': ';
-      li.append(who,document.createTextNode(item.question+' '+item.answer));
+      li.append(who,document.createTextNode(item.question+(item.answer ? ' — '+item.answer : ' — waiting for the hider…')));
       list.appendChild(li);
     });
     for (const [id,guess] of Object.entries(state.guesses||{})) {
-      const li=document.createElement('li');
       const player=id===state.player1?.id?state.player1:state.player2;
-      const who=document.createElement('b'); who.textContent=(player?.display_name||'Player')+' guessed: ';
-      li.append(who,document.createTextNode(guess.mob+(guess.correct?' — correct!':' — not this one.')));
-      list.appendChild(li);
+      const attempts=Array.isArray(guess.attempts)?guess.attempts:(guess.mob?[guess.mob]:[]);
+      attempts.forEach((mobName,index)=>{
+        const li=document.createElement('li');
+        const who=document.createElement('b'); who.textContent=(player?.display_name||'Player')+' · guess '+(index+1)+': ';
+        const correct=!!guess.correct && index===attempts.length-1;
+        li.append(who,document.createTextNode(mobName+(correct?' — correct!':' — not this one.')));
+        list.appendChild(li);
+      });
     }
   }
   function renderRoom(state) {
@@ -570,7 +659,8 @@
     const status=$('roomStatus');
     const actions=$('mpActions'); actions.replaceChildren();
     const me=currentUser?.id;
-    const isCreator=state.created_by===me;
+    const isHider=state.hider_id===me;
+    const isGuesser=state.guesser_id===me;
     const myTurn=state.turn_user_id===me;
     if (state.expired) {
       status.textContent='This room invite has expired. Create a new room to keep playing.';
@@ -582,27 +672,54 @@
       return;
     }
     if (state.status==='ready') {
-      status.textContent='Both players are in. '+(isCreator?'Start a shared round when ready.':'Waiting for the room creator to start.');
-      if (isCreator) actions.appendChild(button('START SHARED ROUND','btn',()=>roomAction('start_mob_round',{p_room_id:state.room_id})));
+      status.textContent='Both players are in. Either player can start a shared round.';
+      actions.appendChild(button('START SHARED ROUND','btn',()=>roomAction('start_mob_round',{p_room_id:state.room_id})));
       return;
     }
     if (state.status==='playing') {
-      if (state.question_count<5) {
-        const turnPlayer=state.turn_user_id===state.player1?.id?state.player1:state.player2;
-        status.textContent=myTurn?'Your turn: choose a question.':'Waiting for '+(turnPlayer?.display_name||'the other player')+'.';
-        if (myTurn) {
+      if (!state.target_locked) {
+        if (isHider) {
+          status.textContent='You are the hider. Choose the mob and keep it secret while you answer questions.';
+          appendMobSelect(actions,'Choose the hidden mob','HIDE THIS MOB',mobName=>roomAction('choose_mob_target',{p_room_id:state.room_id,p_mob_name:mobName}));
+        } else {
+          const hider=state.hider_id===state.player1?.id?state.player1:state.player2;
+          status.textContent='You are the guesser. Waiting for '+(hider?.display_name||'the hider')+' to choose a mob.';
+        }
+        return;
+      }
+
+      const log=state.question_log||[];
+      const pendingQuestion=log.length?log[log.length-1]:null;
+      const answerPending=!!pendingQuestion && (pendingQuestion.answer===null || pendingQuestion.answer===undefined);
+      if (isHider) {
+        status.textContent='You are the hider. Your mob is '+(state.hidden_mob||'selected')+'. Answer the guesser honestly.';
+        if (myTurn && answerPending) appendAnswerControls(actions,state,pendingQuestion);
+        else if (!myTurn) status.textContent+=' Waiting for the guesser to ask or guess.';
+        return;
+      }
+      if (isGuesser) {
+        const ownGuess=state.guesses?.[me];
+        status.textContent='You are the guesser · '+state.question_count+' / 5 questions used.';
+        if (ownGuess && !ownGuess.correct) status.textContent+=' That guess was not right; you can try again.';
+        if (!myTurn) {
+          const hider=state.hider_id===state.player1?.id?state.player1:state.player2;
+          status.textContent+=' Waiting for '+(hider?.display_name||'the hider')+' to answer.';
+          return;
+        }
+        if (answerPending) { status.textContent+=' Waiting for the hider to answer.'; return; }
+        if (state.question_count<5) {
           for (const [key,label] of Object.entries(FEATURE_QUESTIONS)) {
             if ((state.used_questions||[]).includes(key)) continue;
             actions.appendChild(button(label,'qbtn',()=>roomAction('ask_mob_question',{p_room_id:state.room_id,p_question_key:key})));
           }
         }
-      } else {
-        const alreadyGuessed=Object.prototype.hasOwnProperty.call(state.guesses||{},me);
-        status.textContent=myTurn?'Your guess turn. Choose one mob.':'Waiting for '+((state.turn_user_id===state.player1?.id?state.player1:state.player2)?.display_name||'the other player')+' to guess.';
-        if (myTurn && !alreadyGuessed) {
-          for (const mob of MOBS) actions.appendChild(button(mob.n,'qbtn opt',()=>roomAction('guess_mob',{p_room_id:state.room_id,p_mob_name:mob.n})));
+        if (state.question_count>=1) {
+          if (state.question_count>=5) appendGuessForm(actions,state);
+          else actions.appendChild(button('GUESS NOW','btn',()=>{actions.replaceChildren();appendGuessForm(actions,state);}));
         }
+        return;
       }
+      status.textContent='Waiting for the other player.';
       return;
     }
     if (state.status==='complete') {
@@ -611,8 +728,8 @@
       headline.textContent=state.winner_id ? (state.winner_id===me?'You guessed it! +10 points':'The other player guessed it.') : 'No one guessed the mob.';
       const detail=document.createElement('p'); detail.textContent='The hidden mob was '+(state.hidden_mob||'unknown')+'.';
       result.append(headline,detail); actions.appendChild(result);
-      status.textContent='Round '+state.round_number+' complete.';
-      if (isCreator) actions.appendChild(button('PLAY NEXT ROUND','btn',()=>roomAction('start_mob_round',{p_room_id:state.room_id})));
+      status.textContent='Round '+state.round_number+' complete. Roles swap in the next round.';
+      actions.appendChild(button('PLAY NEXT ROUND · SWAP ROLES','btn',()=>roomAction('start_mob_round',{p_room_id:state.room_id})));
       return;
     }
     status.textContent='Room state could not be read. Refresh and try again.';

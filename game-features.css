@@ -4,9 +4,12 @@
 .header-chip:focus-visible,.feature-back:focus-visible,.skin-action:focus-visible{outline:3px dashed var(--gold);outline-offset:3px}
 .profile-icon{color:#d9fbff;flex:0 0 46px}
 .profile-icon svg{width:23px;height:23px}
-.feature-panel{display:grid;gap:16px;scroll-margin-top:100px}
+main>section.feature-panel{position:fixed;z-index:120;left:50%;top:50%;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;margin:0;transform:translate(-50%,-50%);display:grid;gap:16px;scroll-margin-top:0}
 .feature-panel:not(.hidden){animation:feature-panel-arrive .28s cubic-bezier(.2,.8,.2,1) both}
-@keyframes feature-panel-arrive{from{opacity:0;transform:translateY(12px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes feature-panel-arrive{from{opacity:0;transform:translate(-50%,-50%) scale(.99)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+body.feature-view-open::before{content:'';position:fixed;inset:0;z-index:100;background:rgba(3,8,20,.66);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+body.feature-view-open main>:not(.feature-panel){display:none!important}
+body.feature-view-open .top{z-index:130}
 .feature-panel>.row{align-items:center}
 .feature-back{border:1px solid rgba(255,255,255,.3);border-radius:12px;padding:10px 12px;background:rgba(255,255,255,.1);color:var(--text);font:600 13px 'Space Grotesk',sans-serif;cursor:pointer;transition:transform .16s ease,background .16s ease,box-shadow .16s ease}
 .feature-back:hover{background:rgba(255,255,255,.2)}
@@ -67,6 +70,10 @@
 .mp-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:12px}
 .mp-actions .qbtn{min-height:54px}
 .mp-actions .btn{grid-column:1/-1}
+.room-select-form{display:grid;grid-column:1/-1;gap:9px;padding:14px;border:1px solid rgba(255,255,255,.18);border-radius:16px;background:rgba(4,12,30,.34)}
+.room-select-form label{color:#e4f7ff;font-weight:700}
+.room-select-form .input{width:100%;margin:0;min-width:0}
+.room-select-form select.input option{color:#101b31}
 .mp-result{padding:16px;border:1px solid rgba(255,255,255,.24);border-radius:16px;background:rgba(4,12,30,.35);text-align:center}
 .mp-result strong{display:block;color:var(--gold);font:13px 'Press Start 2P',monospace;line-height:1.7}
 .mp-result p{margin-top:8px;line-height:1.5}
