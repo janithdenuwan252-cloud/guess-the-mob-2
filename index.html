@@ -328,6 +328,11 @@ h3{color:#b9eaff;text-shadow:0 0 12px rgba(161,182,255,.55)}
   <section id="shopPanel" class="panel feature-panel hidden" aria-labelledby="shopTitle">
     <div class="row"><h2 id="shopTitle">Robot Skin Shop</h2><button class="feature-back" id="shopBack" type="button">Back</button></div>
     <p class="muted">Unlock skins with points or request a paid skin. Prices are capped at LKR 50.</p>
+    <aside class="shop-balance" aria-label="Your points balance" aria-live="polite">
+      <span class="shop-balance-label">YOUR POINTS BALANCE</span>
+      <div class="shop-balance-total"><strong id="shopPoints">0</strong><span>PTS</span></div>
+      <p class="shop-balance-help">Win a round for 10 points, then use your balance to unlock point-priced skins.</p>
+    </aside>
     <p id="shopFeedback" class="feature-feedback" role="status"></p>
     <div id="skinList" class="skin-grid"></div>
   </section>

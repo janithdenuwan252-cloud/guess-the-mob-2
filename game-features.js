@@ -23,6 +23,13 @@
     el.textContent = text || '';
     el.classList.toggle('error', !!error);
   };
+  const setPointsBalance = value => {
+    const amount = Number(value);
+    const points = Number.isFinite(amount) ? Math.max(0, Math.floor(amount)) : 0;
+    $('profilePoints').textContent = points.toLocaleString() + ' points';
+    const shopPoints = $('shopPoints');
+    if (shopPoints) shopPoints.textContent = points.toLocaleString();
+  };
   const rpc = async (name, args={}) => {
     const result = await sb.rpc(name, args);
     if (result.error) throw result.error;
@@ -84,7 +91,7 @@
       $('profileName').value = '';
       $('profileId').value = '';
       $('profileBio').value = '';
-      $('profilePoints').textContent = '0 points';
+      setPointsBalance(0);
       setRobotPreview(null);
       $('skinList').replaceChildren();
       $('friendsList').replaceChildren(Object.assign(document.createElement('p'),{className:'muted',textContent:'Sign in to see your friends.'}));
@@ -114,7 +121,7 @@
     $('profileName').value = '';
     $('profileId').value = '';
     $('profileBio').value = '';
-    $('profilePoints').textContent = '0 points';
+    setPointsBalance(0);
     $('skinList').replaceChildren();
     setRobotPreview(null);
     $('friendsList').replaceChildren(Object.assign(document.createElement('p'),{className:'muted',textContent:'Loading friends…'}));
@@ -144,7 +151,7 @@
       skins = skinRes.data || [];
       ownedSkins = new Set((ownedRes.data || []).map(row => row.skin_id));
       pendingSkins = new Set((requestRes.data || []).map(row => row.skin_id));
-      $('profilePoints').textContent = (scoreRes.data?.points || 0) + ' points';
+      setPointsBalance(scoreRes.data?.points || 0);
       const equipped = skinById(profile.equipped_skin_id) || skinById('classic');
       setRobotPreview(equipped);
       renderSkinShop();
@@ -414,7 +421,7 @@
     if (scoreRes.error) throw scoreRes.error;
     ownedSkins = new Set((ownedRes.data||[]).map(row=>row.skin_id));
     pendingSkins = new Set((requestRes.data||[]).map(row=>row.skin_id));
-    $('profilePoints').textContent=(scoreRes.data?.points||0)+' points';
+    setPointsBalance(scoreRes.data?.points||0);
     renderSkinShop();
   }
 
