@@ -38,10 +38,10 @@ body::after{content:'';position:fixed;left:0;right:0;bottom:0;height:64px;z-inde
 main{max-width:560px;margin:0 auto;padding:8px 16px 96px;display:grid;gap:18px}
 .stack{display:grid;gap:18px}
 
-/* Janith */
+/* Front-facing robot host */
 .stage{display:flex;flex-direction:column;align-items:center}
-#janith{width:240px;min-height:300px;display:grid;place-items:center;animation:bob 3s steps(4,end) infinite}
-#janith.hop{animation:hop .6s steps(3,end) 5}
+#hostRobotStage{width:240px;min-height:300px;display:grid;place-items:center;animation:bob 3s steps(4,end) infinite}
+#hostRobotStage.hop{animation:hop .6s steps(3,end) 5}
 @keyframes bob{50%{transform:translateY(-10px)}}
 @keyframes hop{50%{transform:translateY(-24px)}}
 #robot3d,.robot3d-host{width:240px;height:300px;display:block;filter:drop-shadow(6px 8px 0 rgba(0,0,0,.45))}
@@ -265,6 +265,7 @@ h3{color:#b9eaff;text-shadow:0 0 12px rgba(161,182,255,.55)}
   <div class="header-actions">
     <button id="mpBtn" class="header-chip" type="button">PLAY ONLINE</button>
     <button id="shopBtn" class="header-chip" type="button">SKINS</button>
+    <button id="friendsBtn" class="header-chip" type="button">FRIENDS</button>
     <button id="creatorBtn" class="made header-chip" type="button" aria-expanded="false" aria-controls="creator">ABOUT</button>
     <button id="profileBtn" class="icon-btn profile-icon" type="button" aria-label="Open profile" title="Profile"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="2"/><path d="M4 21c.8-4.2 3.4-6.3 8-6.3s7.2 2.1 8 6.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
   </div>
@@ -273,7 +274,7 @@ h3{color:#b9eaff;text-shadow:0 0 12px rgba(161,182,255,.55)}
 <main>
   <div class="milestones" aria-label="Page progress"><span class="milestone is-on"></span><span class="milestone"></span><span class="milestone"></span><span class="milestone"></span><span class="milestone"></span></div>
   <div class="stage reveal reveal-left" id="stage">
-    <div id="janith"><div id="robot3d" class="robot3d-host idle" role="img" aria-label="Janith, a 3D robot host"></div></div>
+    <div id="hostRobotStage"><div id="robot3d" class="robot3d-host idle" role="img" aria-label="Your robot host"></div></div>
     <div class="bubble typing" id="bubble"><span id="say"></span></div>
   </div>
 
@@ -289,7 +290,7 @@ h3{color:#b9eaff;text-shadow:0 0 12px rgba(161,182,255,.55)}
   <!-- Creator -->
   <section id="creator" class="panel hidden reveal reveal-left">
     <div class="creator-head">
-      <div class="creator-robot" id="creatorRobot"><div class="robot3d-host idle" role="img" aria-label="Janith, a 3D robot host"></div></div>
+      <div class="creator-robot" id="creatorRobot"><div class="robot3d-host idle" role="img" aria-label="Janith, creator of Guess the Mob"></div></div>
       <div>
         <h2>Janith</h2>
         <p class="muted">Creator of Guess the Mob</p>
@@ -312,13 +313,25 @@ h3{color:#b9eaff;text-shadow:0 0 12px rgba(161,182,255,.55)}
       </div>
       <form id="profileForm" class="profile-form" autocomplete="off">
         <label for="profileName">Display name</label><input id="profileName" class="input" maxlength="40" required>
-        <label for="profileId">Custom ID</label><input id="profileId" class="input" maxlength="24" minlength="4" pattern="[a-z0-9_]{4,24}" required aria-describedby="profileIdHint">
-        <small id="profileIdHint" class="muted">4–24 characters: lowercase letters, numbers, and underscores.</small>
+        <label for="profileId">Player ID</label><input id="profileId" class="input readonly-player-id" maxlength="9" readonly aria-readonly="true" aria-describedby="profileIdHint">
+        <small id="profileIdHint" class="muted">Your permanent nine-digit player ID. It cannot be changed.</small>
         <label for="profileBio">About you</label><textarea id="profileBio" class="input" maxlength="160" rows="3"></textarea>
         <button class="btn" type="submit">Save profile</button>
         <p id="profileFeedback" class="feature-feedback" role="status"></p>
       </form>
     </div>
+  </section>
+
+  <section id="friendsPanel" class="panel feature-panel hidden" aria-labelledby="friendsTitle">
+    <div class="row"><h2 id="friendsTitle">Friends</h2><button class="feature-back" id="friendsBack" type="button">Back</button></div>
+    <p class="muted">Add players using their permanent nine-digit player ID. Friends appear in both players’ lists.</p>
+    <form id="friendForm" class="friend-form" autocomplete="off">
+      <label for="friendIdInput">Player ID</label>
+      <input id="friendIdInput" class="input" type="text" maxlength="9" minlength="9" pattern="[0-9]{9}" inputmode="numeric" placeholder="000000002" required>
+      <button class="btn" type="submit">Add friend</button>
+    </form>
+    <p id="friendsFeedback" class="feature-feedback" role="status"></p>
+    <div id="friendsList" class="friends-list" aria-live="polite"><p class="muted">Sign in to see your friends.</p></div>
   </section>
 
   <section id="shopPanel" class="panel feature-panel hidden" aria-labelledby="shopTitle">
@@ -381,7 +394,7 @@ h3{color:#b9eaff;text-shadow:0 0 12px rgba(161,182,255,.55)}
     </div>
 
     <div class="panel reveal reveal-left" id="questionsBox">
-      <h3>Ask Janith</h3>
+      <h3>Choose a question</h3>
       <p class="muted">Pick 5 questions in total. Choose wisely.</p>
       <div id="qlist" class="qgrid"></div>
       <ol id="clues" class="clues"></ol>
@@ -435,7 +448,7 @@ h3{color:#b9eaff;text-shadow:0 0 12px rgba(161,182,255,.55)}
 
 <div id="update" class="announce hidden" role="dialog" aria-modal="true" aria-label="Update">
   <div class="announce-card">
-    <h2>Janith updated this!</h2>
+    <h2>Game update available</h2>
     <p>New: real Minecraft mobs, round history, and a Rock Paper Scissors hint on question 4.</p>
     <button id="updateOk" class="btn" type="button">Let's play</button>
   </div>
@@ -506,10 +519,10 @@ function updateAuthUI(user){
     if (isHost() || sessionStorage.getItem('guessTheMobAccess') === '1') unlockGame();
     const label = authLabel(currentUser);
     const host = isHost();
-    $('signedInAs').textContent = host ? 'Signed in as Host' : 'Signed in as ' + label;
-    $('nameInput').readOnly = host;
-    $('nameInput').value = host ? 'Host' : (($('nameInput').value && $('nameInput').value !== 'Host') ? $('nameInput').value : label.slice(0, 16));
-    setAuthMessage(host ? 'Host access enabled. Your scoreboard name is Host.' : 'Signed in. Your wins will appear on the shared scoreboard.');
+    $('signedInAs').textContent = 'Signed in as ' + label;
+    $('nameInput').readOnly = false;
+    $('nameInput').value = ($('nameInput').value && $('nameInput').value !== 'Host') ? $('nameInput').value : label.slice(0, 16);
+    setAuthMessage(host ? 'Signed in. All robot skins are available for this account.' : 'Signed in. Your wins will appear on the shared scoreboard.');
   }
 }
 async function signInWithGoogle(){
@@ -604,7 +617,7 @@ function drawMob(cv, m){
   sprite(m).forEach(([a,b,w,h,col]) => { x.fillStyle = col; x.fillRect(a*cell, b*cell, w*cell, h*cell); });
 }
 
-/* ---------- Janith ---------- */
+/* ---------- Front-facing robot host ---------- */
 let mainRobot3d = null, creatorRobot3d = null;
 function createRobot3D(host){
   const w=host.clientWidth||240, h=host.clientHeight||Math.round(w*1.25);
@@ -618,20 +631,31 @@ function createRobot3D(host){
   const root=new THREE.Group(), body=new THREE.Group();scene.add(root);root.add(body);
   const box=(parent,w,h,d,col,x,y,z,outline=true)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:col,roughness:.45,metalness:.15,flatShading:true}));m.position.set(x,y,z);if(outline)m.add(new THREE.Mesh(new THREE.BoxGeometry(w+.14,h+.14,d+.14),new THREE.MeshBasicMaterial({color:0x000000,side:THREE.BackSide})));parent.add(m);return m};
   const glow=(parent,w,h,d,mat,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);parent.add(m);return m};
-  box(body,1.6,1.3,1,0xc9d6f5,0,-.95,0);box(body,.5,.3,.5,0x5b6785,0,-.15,0);
-  const eyeMat=new THREE.MeshBasicMaterial({color:0x5ee7f0}), bulbMat=new THREE.MeshBasicMaterial({color:0xff4d4d}), chestMat=new THREE.MeshBasicMaterial({color:0xffd166});
+  const primaryMeshes=[],accentMeshes=[];
+  primaryMeshes.push(box(body,1.6,1.3,1,0xc9d6f5,0,-.95,0));
+  accentMeshes.push(box(body,.5,.3,.5,0x5b6785,0,-.15,0));
+  const eyeMat=new THREE.MeshBasicMaterial({color:0xffffff}), bulbMat=new THREE.MeshBasicMaterial({color:0xffd166}), chestMat=new THREE.MeshBasicMaterial({color:0xffd166});
   glow(body,.34,.34,.08,chestMat,0,-.9,.54);
-  const arms=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*1.05,-.5,0);box(p,.4,1.05,.4,0x5b6785,0,-.5,0);body.add(p);p.userData.s=s;return p});
-  const head=new THREE.Group();head.position.set(0,.95,0);root.add(head);box(head,2,1.7,1.7,0xc9d6f5,0,0,0);box(head,1.62,.85,.1,0x0a1020,0,.08,.86,false);
+  const arms=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*1.05,-.5,0);accentMeshes.push(box(p,.4,1.05,.4,0x5b6785,0,-.5,0));body.add(p);p.userData.s=s;return p});
+  const head=new THREE.Group();head.position.set(0,.95,0);root.add(head);
+  primaryMeshes.push(box(head,2,1.7,1.7,0xc9d6f5,0,0,0));box(head,1.62,.85,.1,0x0a1020,0,.08,.86,false);
   const eyeL=glow(head,.32,.46,.06,eyeMat,-.45,.15,.93), eyeR=glow(head,.32,.46,.06,eyeMat,.45,.15,.93);glow(head,.8,.09,.06,eyeMat,0,-.22,.93);
-  const ant=new THREE.Group();ant.position.set(0,.85,0);head.add(ant);box(ant,.12,.5,.12,0x2b3142,0,.25,0,false);glow(ant,.3,.3,.3,bulbMat,0,.65,0);
+  const ant=new THREE.Group();ant.position.set(0,.85,0);head.add(ant);accentMeshes.push(box(ant,.12,.5,.12,0x2b3142,0,.25,0,false));glow(ant,.3,.3,.3,bulbMat,0,.65,0);
   const state={mood:'idle',yaw:0,pitch:0,lx:0,ly:0,kick:0,bounce:0,targetYaw:0,targetPitch:0,targetLx:0,targetLy:0,targetKick:0,targetBounce:0};
-  const colors={idle:0x5ee7f0,happy:0x7bc950,thinking:0xb8c4ff,sad:0xff4d4d,excited:0xffd166};
+  function cleanSkinColor(value,fallback){return /^#[0-9a-f]{6}$/i.test(value||'')?value:fallback}
+  function setSkin(palette={}){
+    const bodyColor=cleanSkinColor(palette.body,'#5ee7f0');
+    const accentColor=cleanSkinColor(palette.accent,'#ffd166');
+    const eyeColor=cleanSkinColor(palette.eye,'#ffffff');
+    primaryMeshes.forEach(mesh=>mesh.material.color.set(bodyColor));
+    accentMeshes.forEach(mesh=>mesh.material.color.set(accentColor));
+    eyeMat.color.set(eyeColor);bulbMat.color.set(accentColor);chestMat.color.set(accentColor);
+  }
   function render(){
     state.yaw+=(state.targetYaw-state.yaw)*.14;state.pitch+=(state.targetPitch-state.pitch)*.14;
     state.lx+=(state.targetLx-state.lx)*.18;state.ly+=(state.targetLy-state.ly)*.18;
     state.kick+=(state.targetKick-state.kick)*.16;state.bounce+=(state.targetBounce-state.bounce)*.14;
-    const c=colors[state.mood]||colors.idle;eyeMat.color.setHex(c);root.rotation.y=state.yaw+state.kick;
+    root.rotation.y=state.yaw+state.kick;
     head.rotation.y=state.lx*.55;head.rotation.x=state.pitch+state.ly*1.35;root.position.y=state.bounce;
     arms.forEach(a=>a.rotation.z+=(a.userData.s*(state.mood==='excited'?.75:state.mood==='happy'?.35:.12)-a.rotation.z)*.16);
     eyeL.position.x=-.45+state.lx*.25;eyeR.position.x=.45+state.lx*.25;
@@ -643,8 +667,9 @@ function createRobot3D(host){
   function center(){state.targetLx=0;state.targetLy=0}
   function scroll(progress,dir){state.targetKick=dir*progress*.12;state.targetYaw=dir*progress*.16;state.targetBounce=Math.sin(progress*Math.PI*8)*.04}
   addEventListener('resize',()=>{const nw=host.clientWidth||w,nh=host.clientHeight||Math.round(nw*1.25);renderer.setSize(nw,nh,false);camera.aspect=nw/nh;camera.updateProjectionMatrix();render()},{passive:true});
-  render();return {setMood,look,center,scroll,render};
+  setSkin();render();return {setMood,look,center,scroll,render,setSkin};
 }
+function applyMainRobotSkin(palette){if(mainRobot3d)mainRobot3d.setSkin(palette||{})}
 let talkT = null;
 let lastTouchPoint = null;
 function say(t){
@@ -730,7 +755,7 @@ function startRound(){
   document.querySelector('.mobstage').classList.add('questioning');
   $('myHand').textContent = '❔'; $('botHand').textContent = '❔';
   $('clues').innerHTML = '';
-  $('janith').classList.remove('hop');
+  $('hostRobotStage').classList.remove('hop');
   drawMob($('mob'), S.mob);
   updateProgress();
   renderQs();
@@ -846,7 +871,7 @@ function finish(won){
     S.score += 10;
     sfxCorrect();
     mood('excited');
-    $('janith').classList.add('hop');
+    $('hostRobotStage').classList.add('hop');
     confetti();
     say('Great guess! +10 points.');
   } else {
@@ -932,7 +957,7 @@ function updateScrollScene(){
     document.querySelector('.stars-b').style.transform = `translate3d(0,${progress*58}px,0)`;
     document.querySelector('.cloud-a').style.transform = `translate3d(${progress*90}px,${progress*34}px,0)`;
     document.querySelector('.cloud-b').style.transform = `translate3d(${-progress*64}px,${progress*72}px,0) scale(.72)`;
-    $('janith').style.transform = `translate3d(0,${Math.sin(progress*Math.PI*8)*8}px,0) rotate(${dir*progress*7}deg)`;
+    $('hostRobotStage').style.transform = `translate3d(0,${Math.sin(progress*Math.PI*8)*8}px,0) rotate(${dir*progress*7}deg)`;
     if (mainRobot3d) mainRobot3d.scroll(progress,dir);
     if (lastTouchPoint) eyesFollow(lastTouchPoint.x, lastTouchPoint.y);
     const milestone = Math.min(4, Math.floor(progress*5));
@@ -953,7 +978,7 @@ function animateButtons(root){
 
 /* ---------- Guided tour (first visit only) ---------- */
 const STEPS = [
-  {sel:'#janith',   t:'This is Janith, your robot host. He picks the mob and reacts to every move you make.'},
+  {sel:'#hostRobotStage', t:'This is your robot host. It picks the mob and reacts to every move you make.'},
   {sel:'#qlist',    t:'Ask 5 questions to narrow it down. Question 4 is a Rock Paper Scissors hint.'},
   {sel:'#boardBtn', t:'Win rounds to earn points. Your scores show up on the scoreboard.'},
   {sel:'#creatorBtn', t:'Meet the creator, Janith.'}
@@ -1025,7 +1050,7 @@ $('updateOk').onclick = () => {
 
 (function init(){
   mood('idle');
-  say("Hey! I'm Janith. Type your name and let's play.");
+  say("Hey! I'm your robot host. Type your name and let's play.");
   updateAuthUI(null);
   renderBoard();
   sb.auth.getSession().then(({data}) => updateAuthUI(data.session?.user || null));

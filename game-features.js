@@ -1,10 +1,12 @@
 (() => {
-  const FEATURE_PANELS = ['profilePanel','shopPanel','mpPanel'];
+  const FEATURE_PANELS = ['profilePanel','shopPanel','mpPanel','friendsPanel'];
   const FEATURE_QUESTIONS = {
     h:'Is it hostile?', b:'Is it bigger than a player?', f:'Can it fly?',
     g:'Does it glow?', t:'Does it come out at night?', cn:'What color is it?', p:'What is its power?'
   };
   let featureUserId = null;
+  let accountLoadVersion = 0;
+  let friendLoadVersion = 0;
   let profile = null;
   let skins = [];
   let ownedSkins = new Set();
@@ -34,7 +36,7 @@
   const closePanel = id => $(id).classList.add('hidden');
   const requireSignIn = id => {
     if (currentUser) return true;
-    featureMessage(id, 'Sign in with Google first to use profiles, skins, and online rooms.', true);
+    featureMessage(id, 'Sign in with Google first to use profiles, skins, friends, and online rooms.', true);
     $('accessGate').classList.remove('hidden');
     updateAccessStep();
     return false;
@@ -47,12 +49,15 @@
     preview.style.setProperty('--skin-body', cleanColor(palette.body, '#5ee7f0'));
     preview.style.setProperty('--skin-accent', cleanColor(palette.accent, '#ffd166'));
     preview.style.setProperty('--skin-eye', cleanColor(palette.eye, '#ffffff'));
+    if (typeof applyMainRobotSkin === 'function') applyMainRobotSkin(palette);
     $('profileSkinName').textContent = skin?.name || 'Classic robot';
   };
   const skinById = id => skins.find(skin => skin.id === id) || null;
 
   async function loadFeatureAccount(user) {
     if (!user) {
+      accountLoadVersion++;
+      friendLoadVersion++;
       featureUserId = null;
       profile = null;
       skins = [];
@@ -68,6 +73,9 @@
       $('profilePoints').textContent = '0 points';
       setRobotPreview(null);
       $('skinList').replaceChildren();
+      $('friendsList').replaceChildren(Object.assign(document.createElement('p'),{className:'muted',textContent:'Sign in to see your friends.'}));
+      $('friendIdInput').value = '';
+      featureMessage('friendsFeedback','');
       return;
     }
     if (featureUserId === user.id) {
@@ -76,10 +84,26 @@
       return;
     }
     featureUserId = user.id;
+    const requestVersion = ++accountLoadVersion;
+    friendLoadVersion++;
+    const isCurrentAccount = () => requestVersion === accountLoadVersion && currentUser?.id === user.id;
+    profile = null;
+    skins = [];
+    ownedSkins = new Set();
+    pendingSkins = new Set();
+    $('profileName').value = '';
+    $('profileId').value = '';
+    $('profileBio').value = '';
+    $('profilePoints').textContent = '0 points';
+    $('skinList').replaceChildren();
+    setRobotPreview(null);
+    $('friendsList').replaceChildren(Object.assign(document.createElement('p'),{className:'muted',textContent:'Loading friends…'}));
     try {
-      profile = await rpc('ensure_game_profile', {p_display_name:authLabel(user)});
+      const loadedProfile = await rpc('ensure_game_profile', {p_display_name:authLabel(user)});
+      if (!isCurrentAccount()) return;
+      profile = loadedProfile;
       $('profileName').value = profile.display_name || authLabel(user);
-      $('profileId').value = profile.custom_id || '';
+      $('profileId').value = profile.player_id || '';
       $('profileBio').value = profile.bio || '';
       $('profileBtn').textContent = (profile.display_name || 'P').trim().slice(0,1).toUpperCase();
       $('profileBtn').setAttribute('aria-label', 'Open profile for ' + (profile.display_name || 'player'));
@@ -92,6 +116,7 @@
         sb.from('player_scores').select('points').eq('user_id',user.id).maybeSingle(),
         sb.from('skin_requests').select('skin_id,status').eq('user_id',user.id).eq('status','pending')
       ]);
+      if (!isCurrentAccount()) return;
       if (skinRes.error) throw skinRes.error;
       if (ownedRes.error) throw ownedRes.error;
       if (scoreRes.error) throw scoreRes.error;
@@ -106,6 +131,7 @@
       if (roomState) renderRoom(roomState);
       if (isHost(user)) renderHostRequests();
     } catch (error) {
+      if (!isCurrentAccount()) return;
       featureUserId = null;
       featureMessage('profileFeedback', humanError(error), true);
     }
@@ -131,10 +157,14 @@
       question_already_used:'Choose a question you have not asked yet.',
       ask_five_questions_first:'Ask all five questions before guessing.',
       already_guessed:'You already guessed this round.',
-      invalid_mob:'Choose a mob from the list.'
+      invalid_mob:'Choose a mob from the list.',
+      player_not_found:'No player has that ID. Check the nine digits.',
+      cannot_add_self:'You cannot add yourself.',
+      friend_blocked:'This friendship cannot be created.',
+      friend_not_found:'That player ID was not found.'
     };
     for (const [key,value] of Object.entries(known)) if (message.includes(key)) return value;
-    if (message.includes('duplicate key') || message.includes('profiles_custom_id_key')) return 'That custom ID is already taken. Try another one.';
+    if (message.includes('player_id_exhausted')) return 'No new player IDs are available right now.';
     return message.length > 180 ? message.slice(0,177) + '…' : message;
   }
 
@@ -156,31 +186,94 @@
       if (localStorage.getItem('guessTheMobMpRoom') && !roomState) loadRoom(localStorage.getItem('guessTheMobMpRoom'));
     }
   });
+  $('friendsBtn').addEventListener('click', () => {
+    showPanel('friendsPanel');
+    if (requireSignIn('friendsFeedback')) refreshFriends();
+  });
   $('profileBack').onclick = () => closePanel('profilePanel');
   $('shopBack').onclick = () => closePanel('shopPanel');
   $('mpBack').onclick = () => closePanel('mpPanel');
+  $('friendsBack').onclick = () => closePanel('friendsPanel');
 
   $('profileForm').addEventListener('submit', async event => {
     event.preventDefault();
     if (!requireSignIn('profileFeedback')) return;
+    const requestUserId=currentUser.id;
     const displayName = $('profileName').value.trim();
-    const customId = $('profileId').value.trim().toLowerCase();
     const bio = $('profileBio').value.trim();
-    if (!/^[a-z0-9_]{4,24}$/.test(customId)) {
-      featureMessage('profileFeedback','Use 4–24 lowercase letters, numbers, or underscores for your ID.',true);
-      return;
-    }
     try {
-      const {error} = await sb.from('profiles').update({display_name:displayName,custom_id:customId,bio}).eq('user_id',currentUser.id);
+      const {error} = await sb.from('profiles').update({display_name:displayName,bio}).eq('user_id',requestUserId);
       if (error) throw error;
-      profile = {...profile,display_name:displayName,custom_id:customId,bio};
+      if (currentUser?.id !== requestUserId) return;
+      profile = {...profile,display_name:displayName,bio};
       $('profileBtn').textContent = displayName.slice(0,1).toUpperCase();
       $('profileBtn').setAttribute('aria-label','Open profile for ' + displayName);
       $('nameInput').value = displayName;
-      featureMessage('profileFeedback','Profile saved. Your player ID is @' + customId + '.');
+      featureMessage('profileFeedback','Profile saved. Your permanent Player ID is ' + profile.player_id + '.');
       if (roomState) await loadRoom(roomState.room_code);
-    } catch (error) { featureMessage('profileFeedback',humanError(error),true); }
+    } catch (error) { if (currentUser?.id === requestUserId) featureMessage('profileFeedback',humanError(error),true); }
   });
+
+  async function refreshFriends() {
+    const requestUserId=currentUser?.id;
+    if (!requestUserId) return;
+    const requestVersion=++friendLoadVersion;
+    const isCurrentRequest=()=>currentUser?.id===requestUserId && requestVersion===friendLoadVersion;
+    try {
+      const friends = await rpc('list_player_friends');
+      if (!isCurrentRequest()) return;
+      renderFriends(Array.isArray(friends) ? friends : []);
+    } catch (error) {
+      if (!isCurrentRequest()) return;
+      featureMessage('friendsFeedback',humanError(error),true);
+    }
+  }
+  function renderFriends(friends) {
+    const list=$('friendsList'); list.replaceChildren();
+    if (!friends.length) {
+      const empty=document.createElement('p'); empty.className='muted';
+      empty.textContent='No friends yet. Add someone with their nine-digit Player ID.'; list.appendChild(empty); return;
+    }
+    for (const friend of friends) {
+      const card=document.createElement('article'); card.className='friend-card';
+      const avatar=document.createElement('span'); avatar.className='friend-avatar';
+      avatar.style.backgroundColor=cleanColor(friend.palette?.body,'#5ee7f0');
+      avatar.style.borderColor=cleanColor(friend.palette?.accent,'#ffd166');
+      const info=document.createElement('div'); info.className='friend-info';
+      const name=document.createElement('strong'); name.textContent=friend.display_name||'Player';
+      const id=document.createElement('small'); id.textContent='ID '+(friend.player_id||'---------');
+      info.append(name,id);
+      const remove=document.createElement('button'); remove.type='button'; remove.className='feature-back'; remove.textContent='REMOVE';
+      remove.setAttribute('aria-label','Remove '+(friend.display_name||'player')+' from friends');
+      remove.onclick=()=>removeFriend(friend.player_id);
+      card.append(avatar,info,remove); list.appendChild(card);
+    }
+  }
+  $('friendForm').addEventListener('submit',async event=>{
+    event.preventDefault();
+    if (!requireSignIn('friendsFeedback')) return;
+    const playerId=$('friendIdInput').value.trim();
+    if (!/^\d{9}$/.test(playerId)) { featureMessage('friendsFeedback','Enter a nine-digit Player ID.',true); return; }
+    const requestUserId=currentUser.id;
+    try {
+      featureMessage('friendsFeedback','Adding friend…');
+      await rpc('add_friend_by_player_id',{p_player_id:playerId});
+      if (currentUser?.id !== requestUserId) return;
+      $('friendIdInput').value='';
+      featureMessage('friendsFeedback','Friend added. You are now in each other’s friends lists.');
+      await refreshFriends();
+    } catch(error) { if (currentUser?.id === requestUserId) featureMessage('friendsFeedback',humanError(error),true); }
+  });
+  async function removeFriend(playerId) {
+    if (!requireSignIn('friendsFeedback')) return;
+    const requestUserId=currentUser.id;
+    try {
+      const removed=await rpc('remove_friend_by_player_id',{p_player_id:playerId});
+      if (currentUser?.id !== requestUserId) return;
+      featureMessage('friendsFeedback',removed?'Friend removed.':'That player is not in your friends list.');
+      await refreshFriends();
+    } catch(error) { if (currentUser?.id === requestUserId) featureMessage('friendsFeedback',humanError(error),true); }
+  }
 
   function previewElement(palette, extraClass='') {
     const preview = document.createElement('div');
@@ -265,11 +358,14 @@
   }
 
   async function refreshShop() {
+    const requestUserId=currentUser?.id;
+    if (!requestUserId) return;
     const [ownedRes,requestRes,scoreRes] = await Promise.all([
-      sb.from('user_skins').select('skin_id,source').eq('user_id',currentUser.id),
-      sb.from('skin_requests').select('skin_id,status').eq('user_id',currentUser.id).eq('status','pending'),
-      sb.from('player_scores').select('points').eq('user_id',currentUser.id).maybeSingle()
+      sb.from('user_skins').select('skin_id,source').eq('user_id',requestUserId),
+      sb.from('skin_requests').select('skin_id,status').eq('user_id',requestUserId).eq('status','pending'),
+      sb.from('player_scores').select('points').eq('user_id',requestUserId).maybeSingle()
     ]);
+    if (currentUser?.id !== requestUserId) return;
     if (ownedRes.error) throw ownedRes.error;
     if (requestRes.error) throw requestRes.error;
     if (scoreRes.error) throw scoreRes.error;
@@ -281,36 +377,45 @@
 
   async function claimSkin(skin) {
     if (!requireSignIn('shopFeedback')) return;
-    try { await rpc('claim_free_robot_skin',{p_skin_id:skin.id}); featureMessage('shopFeedback',skin.name+' added to your collection.'); await refreshShop(); }
-    catch(error){featureMessage('shopFeedback',humanError(error),true);}
+    const requestUserId=currentUser.id;
+    try { await rpc('claim_free_robot_skin',{p_skin_id:skin.id}); if(currentUser?.id!==requestUserId)return; featureMessage('shopFeedback',skin.name+' added to your collection.'); await refreshShop(); }
+    catch(error){if(currentUser?.id===requestUserId)featureMessage('shopFeedback',humanError(error),true);}
   }
   async function buyWithPoints(skin) {
     if (!requireSignIn('shopFeedback')) return;
+    const requestUserId=currentUser.id;
     try {
       const purchased=await rpc('purchase_skin_with_points',{p_skin_id:skin.id});
+      if(currentUser?.id!==requestUserId)return;
       if (!purchased) { featureMessage('shopFeedback','Not enough points yet. Win solo rounds to earn points.',true); return; }
       featureMessage('shopFeedback',skin.name+' unlocked.');
       await refreshShop();
-    } catch(error){featureMessage('shopFeedback',humanError(error),true);}
+    } catch(error){if(currentUser?.id===requestUserId)featureMessage('shopFeedback',humanError(error),true);}
   }
   async function requestPaidSkin(skin) {
     if (!requireSignIn('shopFeedback')) return;
+    const requestUserId=currentUser.id;
     const ok=window.confirm('Create a request for '+skin.name+' (LKR '+skin.price_lkr+')? This game will not collect or transfer money. Pay Janith outside the game; the skin unlocks after Janith approves your request.');
     if (!ok) return;
+    if(currentUser?.id!==requestUserId)return;
     try {
       await rpc('request_premium_skin',{p_skin_id:skin.id,p_note:'User requested this skin. Payment must be made outside the game.'});
+      if(currentUser?.id!==requestUserId)return;
       featureMessage('shopFeedback','Request sent. No money was transferred. After paying Janith outside the game, wait for approval.');
       await refreshShop();
-    } catch(error){featureMessage('shopFeedback',humanError(error),true);}
+    } catch(error){if(currentUser?.id===requestUserId)featureMessage('shopFeedback',humanError(error),true);}
   }
   async function equipSkin(skin) {
+    const requestUserId=currentUser?.id;
+    if (!requestUserId) return;
     try {
       await rpc('equip_robot_skin',{p_skin_id:skin.id});
+      if(currentUser?.id!==requestUserId)return;
       profile={...profile,equipped_skin_id:skin.id};
       setRobotPreview(skin);
       featureMessage('profileFeedback',skin.name+' equipped.');
       renderSkinShop();
-    } catch(error){featureMessage('shopFeedback',humanError(error),true);}
+    } catch(error){if(currentUser?.id===requestUserId)featureMessage('shopFeedback',humanError(error),true);}
   }
 
   async function renderHostRequests() {
@@ -427,7 +532,7 @@
 
   function playerDisplay(player) {
     if (!player) return 'Waiting for player…';
-    return (player.display_name||'Player')+' · @'+(player.custom_id||'player');
+    return (player.display_name||'Player')+' · ID '+(player.player_id||'---------');
   }
   function renderPlayerCard(id,player) {
     const card=$(id); card.replaceChildren();
@@ -435,7 +540,7 @@
     const equipped=skinById(player.equipped_skin_id);
     card.appendChild(previewElement(equipped?.palette,'room-robot-preview'));
     const name=document.createElement('strong'); name.textContent=player.display_name||'Player';
-    const handle=document.createElement('small'); handle.textContent='@'+(player.custom_id||'player')+(player.id===currentUser.id?' · YOU':'');
+    const handle=document.createElement('small'); handle.textContent='ID '+(player.player_id||'---------')+(player.id===currentUser.id?' · YOU':'');
     card.append(name,handle); card.classList.toggle('me',player.id===currentUser.id);
   }
   function button(label,className,handler,disabled=false) {
